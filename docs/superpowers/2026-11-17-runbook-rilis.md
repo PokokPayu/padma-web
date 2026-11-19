@@ -136,9 +136,9 @@ rilis. Langkahnya:
 | `main` = `development` (`801729f`), dipush, build Vercel produksi READY | Selesai |
 | Uji asap tanpa uang: halaman publik 200, halaman terlindung 307, S&K "Berlaku sejak 19 November 2026", webhook hidup, cron 401 | Lulus |
 | Env produksi: `DOKU_PRODUKSI=true` dan `CRON_SECRET` (salinan di `web/.env.rilis-produksi`) | Selesai |
-| **Kunci DOKU produksi di Vercel**, lalu redeploy | MENUNGGU pemilik. Sampai saat itu webhook menjawab 503 dan checkout "belum aktif" |
-| **Back Office DOKU produksi:** Notification URL per channel, Recover Abandoned Cart mati | MENUNGGU pemilik |
-| **GitHub Secret `CRON_SECRET`**, lalu commit penghidup jadwal rekonsiliasi | MENUNGGU pemilik |
+| Kunci DOKU produksi di Vercel (Client ID terbukti BERBEDA dari sandbox), lalu redeploy | Selesai: webhook `400 skema_gagal`, cron 200 |
+| Back Office DOKU produksi: Notification URL per channel, Recover Abandoned Cart mati. Toggle "Pembatalan Pesanan" dibiarkan MATI (desain tidak memakai Cancel Order API, K13) | Selesai (pemilik) |
+| GitHub Secret `CRON_SECRET` (nilainya diverifikasi sama dengan Vercel), lalu jadwal rekonsiliasi tiap 15 menit dihidupkan | Selesai (`a704ffc`) |
 | Transaksi asli bernominal kecil | Sesudah tiga baris di atas |
 
 **Temuan:** env produksi `padma-web` juga terpasang di scope **Preview**,
