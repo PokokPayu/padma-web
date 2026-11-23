@@ -547,9 +547,15 @@ kebetulan membuka halamannya lagi (Lapis 1b). Sumbernya spec DOKU §8
 
 **Siklusku (`/siklusku` + `siklusku.padmawellnessid.com`)**
 
-Spec: `docs/superpowers/specs/2026-11-23-siklusku-design.md`. App ini hanya
-terbuka bagi klien yang punya akses aktif ke satu produk digital, plus admin dan
-owner. **Path `/siklusku` tidak boleh dipindah:** catatan haid pengguna tersimpan
+Spec: `docs/superpowers/specs/2026-11-23-siklusku-design.md` (revisi 4). App ini
+hanya terbuka bagi klien yang punya akses aktif **yang menyertakan Siklusku**,
+plus admin dan owner. Admin menambahkan Siklusku ke produk mana pun lewat centang
+**"Sertakan Siklusku"** di form produk. Statusnya dibekukan saat beli: mencabut
+centang tidak mencabut akses pembeli lama, dan mencentang belakangan tidak memberi
+kepada pembeli lama. Produk **gratis** yang dicentang memberi Siklusku gratis
+kepada siapa pun yang mengambilnya.
+
+**Path `/siklusku` tidak boleh dipindah:** catatan haid pengguna tersimpan
 di `localStorage` yang terikat ke origin, jadi alamat baru sama dengan catatan
 semua pengguna lama hilang.
 
@@ -566,20 +572,24 @@ lambat 5 menit kemudian.
    produksi untuk rilis):
    `NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service role> npm run siklusku:unggah -- .siklusku/siklusku.html --ya`.
    Bila objek ini belum ada, pembeli dan staf yang lolos gerbang menerima 503.
-1. **Produk:** pastikan produk Siklusku ada di `/admin/produk`, **aktif**, dan
-   berisi ebook/video. Harga dan masa berlakunya diatur owner. Salin UUID-nya
-   dari URL `/admin/produk/<id>`.
-2. **Vercel → Environment Variables:** `SIKLUSKU_PRODUK_ID` = UUID itu, untuk
-   Production (dan Preview bila dipakai), lalu redeploy. Selama env ini kosong
-   atau salah bentuk, tidak ada klien yang bisa membuka Siklusku. Admin dan
-   owner tetap bisa, jadi kesalahan ini **tidak terlihat dari akun staf**.
+1. **Migrasi `20261123100000_siklusku_addon` di produksi, SEBELUM kode
+   di-deploy.** Ikuti prosedur rilis 19 Nov: backup, dry-run, lalu push dari folder
+   sementara. Bila urutannya terbalik, klien menerima 503 sampai migrasinya
+   berjalan. Itu gagal tertutup, jadi tidak ada akses yang bocor.
+2. **Produk:** di `/admin/produk`, centang **"Sertakan Siklusku"** pada produk
+   yang dipilih klien. Pastikan produknya **aktif** dan berisi ebook/video. Harga
+   dan masa berlakunya diatur owner. Selama tidak ada produk yang dicentang, tidak
+   ada klien yang bisa membuka Siklusku. Admin dan owner tetap bisa, jadi keadaan
+   ini **tidak terlihat dari akun staf**.
 3. **Sesudah ter-deploy di `main`:** di Vercel → Domains, tambahkan
    `siklusku.padmawellnessid.com` **tanpa** redirect Vercel, karena pengalihan
    sudah ditangani `next.config.ts`. Pasang CNAME `siklusku` ke nilai yang
    ditampilkan Vercel, lalu tunggu sertifikat terbit.
 4. **Cek produksi:** pengunjung yang belum login di `/siklusku` mendarat di
-   halaman produk, akun pembeli membuka app, tombol **Buka Siklusku** tampil di
-   Passport, dan subdomain dialihkan ke `/siklusku`.
+   halaman produk bercentang (atau katalog `/produk` bila ada beberapa), akun
+   pembeli membuka app, tombol **Buka Siklusku** tampil di Passport, lencana
+   **"Termasuk Siklusku"** tampil di halaman produk, dan subdomain dialihkan ke
+   `/siklusku`.
 
 Batas yang perlu disampaikan ke pengguna:
 - Di iPhone, app layar utama punya login sendiri. Pengguna masuk sekali lagi di
