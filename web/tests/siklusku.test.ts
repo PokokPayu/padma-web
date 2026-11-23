@@ -8,8 +8,11 @@
  * janji "tidak dikirim ke pihak mana pun".
  */
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import nextConfig from "../next.config";
+import { config as konfigProxy } from "@/proxy";
+import { PATH_SIKLUSKU } from "@/lib/siklusku/akses";
 
 const AKAR = path.resolve(__dirname, "..");
 const PUBLIK = path.join(AKAR, "public");
@@ -53,4 +56,34 @@ describe("service worker Siklusku", () => {
     expect(jalur.length).toBeGreaterThanOrEqual(11);
     for (const p of jalur) expect(adaDiPublik(p), p).toBe(true);
   });
+});
+
+describe("gerbang tidak bisa dilewati lewat berkas publik", () => {
+  it("tidak ada berkas HTML di public/siklusku", () => {
+    expect(readdirSync(path.join(PUBLIK, "siklusku")).filter((f) => f.endsWith(".html"))).toEqual([]);
+  });
+});
+
+describe("next.config untuk Siklusku", () => {
+  it("sw.js boleh mengendalikan /siklusku", async () => {
+    const sw = (await nextConfig.headers!()).find((h) => h.source === "/siklusku/sw.js");
+    expect(sw?.headers).toEqual(expect.arrayContaining([{ key: "Service-Worker-Allowed", value: PATH_SIKLUSKU }]));
+  });
+  it("subdomain dialihkan sementara ke /siklusku", async () => {
+    expect(await nextConfig.redirects!()).toEqual(expect.arrayContaining([{
+      source: "/:path*",
+      has: [{ type: "host", value: "siklusku.padmawellnessid.com" }],
+      destination: "https://padmawellnessid.com/siklusku",
+      permanent: false,
+    }]));
+  });
+});
+
+describe("proxy dan Siklusku", () => {
+  // Pendekatan: matcher Next dikompilasi path-to-regexp; untuk pola grup-regex ini, RegExp setara.
+  const pola = new RegExp(`^${konfigProxy.matcher[0]}$`);
+  it.each(["/siklusku/sw.js", "/siklusku/manifest.webmanifest", "/siklusku/fonts/a.woff2"])(
+    "aset %s dilewati", (p) => expect(pola.test(p)).toBe(false));
+  it.each(["/siklusku", "/masuk", "/passport/produk"])(
+    "%s tetap diproses (sesi disegarkan)", (p) => expect(pola.test(p)).toBe(true));
 });
