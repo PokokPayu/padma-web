@@ -13,7 +13,14 @@
  * Sejak spec 2026-10-16 ada pola KEDUA yang sama sempitnya: penampil materi
  * `/passport/produk/<slug>/<uuid>`, untuk pengunjung yang menekan "Lihat" pada
  * materi pratinjau sebelum login.
+ *
+ * Sejak spec 2026-11-23 ada tujuan KETIGA, satu string persis: `/siklusku`.
+ * Gerbang Siklusku mengarahkan pengunjung yang belum login ke halaman produk
+ * sambil menitipkan cookie ini, supaya pembeli yang login kembali ke app —
+ * bukan ke beranda Passport.
  */
+import { PATH_SIKLUSKU } from "@/lib/siklusku/akses";
+
 export const COOKIE_LANJUT = "padma_lanjut";
 
 const POLA_TUJUAN_PRODUK = /^\/produk\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -24,7 +31,9 @@ export function tujuanProdukAman(nilai: string | null | undefined): string | nul
   // 200: slug terpanjang (judul 120 karakter) + awalan + uuid masih muat;
   // apa pun yang lebih panjang bukan path yang pernah kita tulis.
   if (typeof nilai !== "string" || nilai.length > 200) return null;
-  return POLA_TUJUAN_PRODUK.test(nilai) || POLA_TUJUAN_MATERI.test(nilai) ? nilai : null;
+  return nilai === PATH_SIKLUSKU || POLA_TUJUAN_PRODUK.test(nilai) || POLA_TUJUAN_MATERI.test(nilai)
+    ? nilai
+    : null;
 }
 
 /** Dipanggil di peramban tepat sebelum `router.push("/masuk")`. */
