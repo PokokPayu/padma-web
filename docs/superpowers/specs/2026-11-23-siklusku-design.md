@@ -1,7 +1,12 @@
 # Siklusku di `padmawellnessid.com/siklusku` — khusus pembeli produk tertentu
 
 Tanggal: 23 November 2026.
-Status: revisi 3 — disetujui. Gerbang login + pembelian berlaku sejak rilis.
+Status: revisi 4 — disetujui. Gerbang login + pembelian berlaku sejak rilis.
+- Revisi 4 (23 Nov, sesudah merge d59a6a5): admin memilih produk mana yang **menyertakan
+  Siklusku** lewat centang di form produk, dan statusnya **dibekukan saat beli**. Env
+  `SIKLUSKU_PRODUK_ID` dihapus. Lihat bagian "Addon per produk (revisi 4)". Bagian lain di
+  bawah yang masih menyebut "produk Siklusku" atau `SIKLUSKU_PRODUK_ID` digantikan
+  bagian itu.
 - Revisi 1 (b33988d) masih berupa tahap gratis-publik. Pemilik repo membatalkannya karena
   alur ini "sudah fix sesuai keinginan klien".
 - Revisi 3 lahir dari tinjauan akhir. Repo `padma-web` **publik**, jadi HTML app berbayar
@@ -23,8 +28,8 @@ ada, ditambah tautan ke Siklusku.
 ## Tujuan
 
 1. `GET /siklusku` menyajikan app hanya kepada dua kelompok:
-   - **klien** yang `punya_produk(<produk Siklusku>)` bernilai true, artinya punya akses aktif
-     yang belum dicabut dan belum kedaluwarsa;
+   - **klien** yang `punya_siklusku()` bernilai true, artinya punya akses aktif yang belum
+     dicabut, belum kedaluwarsa, dan **termasuk Siklusku** (revisi 4);
    - **admin dan owner**, supaya bisa memeriksa isinya tanpa membeli.
 2. Pengunjung lain diarahkan ke halaman produk publik `/produk/<slug>`. Bila produk itu tidak
    tayang atau tidak ditemukan, arahnya ke `/produk`.
@@ -87,8 +92,8 @@ atas.
 
 | # | Pendekatan | Keputusan |
 |---|---|---|
-| a | Env server `SIKLUSKU_PRODUK_ID` berisi UUID produk | **Dipilih.** Produknya tunggal dan sudah pasti, dan tidak perlu migrasi. ID dipakai, bukan slug, karena slug bisa diubah admin dari panel. |
-| b | Kolom `digital_products.membuka_siklusku` yang bisa dicentang di panel | Ditunda. Butuh migrasi dan UI admin, padahal belum ada kebutuhan lebih dari satu produk. |
+| a | Env server `SIKLUSKU_PRODUK_ID` berisi UUID produk | Dipilih di revisi 2, **diganti di revisi 4**. Pemilik ingin admin bisa menambahkan Siklusku ke beberapa produk. |
+| b | Kolom `digital_products.sertakan_siklusku` yang bisa dicentang di panel | **Dipilih di revisi 4**, dengan status yang dibekukan saat beli. |
 | c | Jenis materi baru "Siklusku" di dalam bab | Ditunda. Mengubah enum `material_kind`, UI admin, dan penampil materi. |
 
 ## Rancangan
@@ -113,7 +118,7 @@ atas.
    - `auth.getUser()` gagal karena gangguan (`galatAuthAdalahGangguan`: galat jaringan, 5xx,
      atau jawaban tanpa status);
    - galat saat membaca profil;
-   - galat RPC `punya_produk`;
+   - galat RPC `punya_siklusku`;
    - galat saat mengunduh HTML dari bucket.
 
    SW menghapus salinan offline hanya saat menerima redirect. Karena itu gangguan yang
@@ -122,11 +127,12 @@ atas.
 1. `auth.getUser()` dipanggil langsung, karena `penggunaSaatIni()` membuang galatnya. Bila
    ada pengguna, peran diambil dari `profiles` (`maybeSingle`; profil yang tidak ada
    dianggap klien). Admin atau owner langsung **buka**.
-2. Klien dengan `idProdukSiklusku()` sah dan `punya_produk(id)` true → **buka**.
+2. Klien dengan `punya_siklusku()` true → **buka** (revisi 4).
 3. Selain itu **tolak**:
-   - ambil `slug, aktif` produk lewat `createPublikSupabase()`;
-   - produk aktif → redirect 307 ke `/produk/<slug>`; produk tidak aktif atau tidak ada →
-     redirect ke `/produk`;
+   - lewat `createPublikSupabase()`, ambil slug produk yang `aktif` dan `sertakan_siklusku`,
+     diurutkan `urutan`;
+   - tepat satu → redirect 307 ke `/produk/<slug>`; nol atau lebih dari satu → redirect ke
+     `/produk`;
    - bila tidak ada pengguna, respons juga menulis cookie
      `padma_lanjut=/siklusku; Path=/; Max-Age=3600; SameSite=Lax`, sama dengan
      `titipTujuanDiPeramban`.
@@ -141,9 +147,9 @@ memulangkan klien ke tujuan yang lolos fungsi itu.
 
 ### Tombol di Passport
 
-Di `src/app/passport/produk/[slug]/page.tsx`, bila `pemilik` dan
-`produk.id === idProdukSiklusku()`, tampilkan kartu berisi `<a href="/siklusku">Buka
-Siklusku</a>`. Dipakai `<a>` biasa, bukan `next/link`, karena `/siklusku` adalah route
+Di `src/app/passport/produk/[slug]/page.tsx`, bila `pemilik` dan akses pembeli atas produk
+itu `dengan_siklusku` (revisi 4: dari baris akses miliknya, bukan dari setelan produk saat
+ini), tampilkan kartu berisi `<a href="/siklusku">Buka Siklusku</a>`. Dipakai `<a>` biasa, bukan `next/link`, karena `/siklusku` adalah route
 handler yang memulangkan dokumen utuh.
 
 ### PWA
@@ -188,8 +194,50 @@ produk, bukan `/masuk`.
 
 ### Env
 
-`SIKLUSKU_PRODUK_ID` hanya dibaca di server. Tambahkan ke `web/.env.example` beserta
-komentarnya.
+Revisi 4: `SIKLUSKU_PRODUK_ID` **dihapus** dari kode, `.env.example`, dan README.
+
+### Addon per produk (revisi 4)
+
+Admin dan owner mencentang **"Sertakan Siklusku"** di form produk
+(`digital_products.sertakan_siklusku boolean not null default false`). Pembeli mendapat
+Siklusku dari **akses**-nya, bukan dari setelan produk saat ini. Statusnya **dibekukan
+saat beli**, seperti harga dan masa berlaku. Pemilik memilih ini supaya mencabut centang
+tidak mencabut apa yang sudah dibayar pembeli.
+
+**Aturan pembekuan** (pembekuan memakai trigger, sehingga fungsi checkout dan penerbitan
+akses tidak perlu didefinisikan ulang):
+- **Checkout:** `order_items.dengan_siklusku_beku` diisi dari `sertakan_siklusku` produk saat
+  baris item produk digital lahir. Nilainya selalu diturunkan dari produk, tidak pernah
+  diterima dari pemanggil.
+- **Akses (`digital_entitlements.dengan_siklusku`):**
+  - Sumber nilai:
+    - bila `sumber = 'beli'` dan `pesanan_id` terisi → dari `dengan_siklusku_beku` item pesanan
+      itu untuk produk yang sama;
+    - selain itu (gratis, pemberian admin) → dari `sertakan_siklusku` produk saat itu.
+  - Kapan nilai dipakai:
+    - akses lahir → nilai di atas;
+    - akses diterbitkan ulang (`diberikan_pada` berubah, yaitu pembelian ulang atau
+      pengambilan ulang sesudah kedaluwarsa) → nilai di atas, **mengikuti setelan terbaru**;
+    - akses yang masih aktif ditautkan ke pesanan baru (cabang 2a `terbitkan_akses_item`) →
+      `lama OR baru`, **tidak pernah turun**;
+    - perubahan lain (mis. `dicabut_pada`) → tidak berubah.
+- Mencentang atau mencabut centang produk **tidak mengubah** akses yang sudah ada, ke arah
+  mana pun.
+
+**Gerbang:** `punya_siklusku()`, `security definer`, hanya di-grant ke `authenticated`.
+Bernilai true bila klien pemanggil punya akses `dengan_siklusku` yang belum dicabut dan
+belum kedaluwarsa, dari produk mana pun.
+
+**Lencana:** halaman produk publik `/produk/<slug>` menampilkan **"Termasuk Siklusku"** bila
+`sertakan_siklusku` produk itu bernilai true. Lencana ini mengikuti setelan saat ini, karena
+yang dilihat calon pembeli adalah apa yang akan dibekukan bila ia membeli sekarang.
+
+**Produk gratis** boleh dicentang. Itu memberi Siklusku kepada siapa pun yang mengambilnya
+(promo). Ini kemampuan yang disadari pemilik.
+
+**Urutan rilis:** migrasi revisi 4 harus berjalan di produksi **sebelum** kode ini di-deploy.
+Kode yang memanggil `punya_siklusku` tanpa migrasi membuat klien menerima 503: gagal
+tertutup, tapi Siklusku tidak bisa dibuka.
 
 ## Langkah manusia (tidak bisa dari repo)
 
@@ -197,11 +245,11 @@ komentarnya.
    untuk preview, produksi untuk rilis) lewat `npm run siklusku:unggah -- … --ya`, dengan URL
    dan service role proyek itu sebagai env proses. Selama objeknya belum ada, yang lolos
    gerbang menerima 503.
-1. **Produk.** Buat atau pastikan produk Siklusku ada di `/admin/produk`, berstatus aktif, dan
-   berisi ebook/video. Owner mengatur harga dan masa berlakunya. Salin UUID-nya dari URL
-   `/admin/produk/<id>`.
-2. **Vercel → Environment Variables.** Isi `SIKLUSKU_PRODUK_ID` = UUID itu untuk Production,
-   dan juga untuk Preview bila dipakai, lalu redeploy.
+1. **Migrasi revisi 4 di produksi, SEBELUM deploy kode.** Ikuti prosedur rilis 19 Nov:
+   backup, dry-run, lalu push dari folder sementara.
+2. **Produk.** Di `/admin/produk`, centang **"Sertakan Siklusku"** pada produk yang dipilih
+   klien. Pastikan produk itu aktif dan berisi ebook/video. Owner mengatur harga dan masa
+   berlakunya.
 3. Sesudah ter-deploy di `main`, buka Vercel → Domains dan tambahkan
    `siklusku.padmawellnessid.com` tanpa redirect Vercel. Pasang CNAME `siklusku` ke nilai yang
    ditampilkan Vercel, lalu tunggu sertifikat terbit.
@@ -220,10 +268,12 @@ komentarnya.
 
 ## Uji (tingkat dipangkas)
 
-- **`web/tests/siklusku-akses.test.ts`** (murni): `idProdukSiklusku`,
-  `putuskanAksesSiklusku`, dan `tujuanTolakSiklusku`. Ini mencakup kegagalan yang tidak
-  terlihat saat diklik: env kosong atau salah bentuk menutup semua klien, sementara admin dan
-  owner tetap lolos.
+- **`web/tests/siklusku-akses.test.ts`** (murni): `putuskanAksesSiklusku`,
+  `tujuanTolakSiklusku`, dan `galatAuthAdalahGangguan`. Admin dan owner tetap lolos tanpa
+  akses.
+- **`web/tests/siklusku-addon-db.test.ts`** (revisi 4, basis data, dijalankan di instans
+  Supabase tersendiri): mengunci aturan pembekuan, `punya_siklusku`, dan pembacaan kolom
+  oleh sesi klien sendiri (bukan service role, yang buta terhadap RLS).
 - **`web/tests/siklusku-periksa-html.test.ts`** (murni): pemeriksa HTML diuji dengan
   potongan buatan. Ada satu uji tambahan atas salinan kerja lokal bila ada di mesin itu.
   Pemeriksa yang sama menolak HTML asli kiriman klien dengan delapan pelanggaran.
