@@ -43,6 +43,11 @@ type Berhasil = { ok: true };
 function segarkanProduk() {
   revalidatePath("/admin/produk");
   revalidatePath("/produk");
+  // Halaman ber-slug di-cache 300 detik (`revalidate`), dan `/produk` saja
+  // tidak menyegarkannya. Lencana "Termasuk Siklusku" dirender di sana: tanpa
+  // ini, sesudah centang dicabut pembeli bisa membayar mengira Siklusku
+  // termasuk, padahal yang dibekukan saat checkout `false` (spec 2026-11-23 rev. 4).
+  revalidatePath("/produk/[slug]", "page");
 }
 
 /** Medan bersama `simpanProduk` dan `perbaruiProduk`, sudah tervalidasi. */

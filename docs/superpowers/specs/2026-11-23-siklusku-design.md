@@ -236,8 +236,15 @@ yang dilihat calon pembeli adalah apa yang akan dibekukan bila ia membeli sekara
 (promo). Ini kemampuan yang disadari pemilik.
 
 **Urutan rilis:** migrasi revisi 4 harus berjalan di produksi **sebelum** kode ini di-deploy.
-Kode yang memanggil `punya_siklusku` tanpa migrasi membuat klien menerima 503: gagal
-tertutup, tapi Siklusku tidak bisa dibuka.
+Migrasi duluan aman, karena kode lama tetap jalan di atas skema baru. Urutan terbalik (dari
+tinjauan akhir) merusak **lebih dari Siklusku**, karena katalog publik dan loader admin
+membaca `sertakan_siklusku`:
+- `next build` kemungkinan gagal saat merender `/produk`, dan itu kasus terbaik;
+- bila build tetap lolos, `/produk` dan `/produk/<slug>` galat untuk semua pengunjung,
+  ambil gratis gagal, dan panel produk admin galat;
+- `/siklusku` menjawab 503.
+
+Obatnya: jalankan migrasinya.
 
 ## Langkah manusia (tidak bisa dari repo)
 

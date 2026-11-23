@@ -574,8 +574,20 @@ lambat 5 menit kemudian.
    Bila objek ini belum ada, pembeli dan staf yang lolos gerbang menerima 503.
 1. **Migrasi `20261123100000_siklusku_addon` di produksi, SEBELUM kode
    di-deploy.** Ikuti prosedur rilis 19 Nov: backup, dry-run, lalu push dari folder
-   sementara. Bila urutannya terbalik, klien menerima 503 sampai migrasinya
-   berjalan. Itu gagal tertutup, jadi tidak ada akses yang bocor.
+   sementara. Migrasi duluan aman: kode lama tetap jalan di atas skema baru, dan
+   semua nilai bawaannya `false`.
+
+   **Urutan terbalik merusak lebih dari Siklusku.** Katalog publik dan loader
+   admin kini membaca kolom `sertakan_siklusku`. Tanpa kolom itu:
+   - kemungkinan besar `next build` gagal saat merender `/produk` dan deploy
+     batal (kasus terbaik);
+   - bila build tetap lolos, `/produk` dan `/produk/<slug>` menampilkan halaman
+     galat untuk SEMUA pengunjung, ambil produk gratis gagal, panel produk admin
+     galat, dan simpan produk ditolak;
+   - `/siklusku` menjawab 503 untuk klien.
+
+   Landing tidak terdampak. Bila ini terjadi, jalankan migrasinya; tidak perlu
+   rollback kode.
 2. **Produk:** di `/admin/produk`, centang **"Sertakan Siklusku"** pada produk
    yang dipilih klien. Pastikan produknya **aktif** dan berisi ebook/video. Harga
    dan masa berlakunya diatur owner. Selama tidak ada produk yang dicentang, tidak
