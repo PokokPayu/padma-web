@@ -1,9 +1,13 @@
 # Siklusku di `padmawellnessid.com/siklusku` — khusus pembeli produk tertentu
 
 Tanggal: 23 November 2026.
-Status: revisi 2 — gerbang login + pembelian berlaku sejak rilis, menunggu persetujuan.
-Revisi 1 (b33988d) masih berupa tahap gratis-publik. Pemilik repo membatalkannya karena
-alur ini "sudah fix sesuai keinginan klien".
+Status: revisi 3 — disetujui. Gerbang login + pembelian berlaku sejak rilis.
+- Revisi 1 (b33988d) masih berupa tahap gratis-publik. Pemilik repo membatalkannya karena
+  alur ini "sudah fix sesuai keinginan klien".
+- Revisi 3 lahir dari tinjauan akhir. Repo `padma-web` **publik**, jadi HTML app berbayar
+  tidak boleh ada di git. Pemilik memilih bucket privat `produk-berkas`. Selain itu,
+  gangguan Supabase kini dijawab 503 dan tidak lagi diperlakukan sebagai penolakan. Lihat
+  bagian "Penyimpanan HTML" dan "Gangguan bukan penolakan".
 
 ## Maksud
 
@@ -50,7 +54,8 @@ ada, ditambah tautan ke Siklusku.
 ## Anti-tujuan
 
 - **Gerbang bisa dilewati.** Berkas HTML app tidak boleh tersedia di `public/`, karena
-  `/siklusku/index.html` akan terbuka bagi siapa pun tanpa melewati gerbang.
+  `/siklusku/index.html` akan terbuka bagi siapa pun tanpa melewati gerbang. Berkas itu
+  juga **tidak boleh ada di git** dalam commit mana pun, karena repo ini publik.
 - **Gerbang gagal terbuka.** Bila env produk kosong atau tidak berbentuk UUID, **tidak ada
   klien** yang lolos. Hanya admin dan owner yang tetap bisa masuk.
 - **Origin berubah di kemudian hari.** Catatan pengguna terikat ke origin. Origin dikunci di
@@ -92,15 +97,31 @@ atas.
 
 | Berkas | Isi |
 |---|---|
-| `web/src/app/siklusku/siklusku.html` | Commit pertama berisi kiriman pemilik **apa adanya**. Commit berikutnya hanya mengubah: rujukan manifest/ikon/SW dipindah ke `/siklusku/…`; Google Fonts diganti `@font-face` lokal; SW didaftarkan dengan `register('/siklusku/sw.js',{scope:'/siklusku'})`, dan pendaftaran ini juga berjalan di `localhost` supaya bisa diperiksa saat pengembangan. |
-| `web/src/app/siklusku/route.ts` | `GET` sebagai gerbang (di bawah). Runtime Node, membaca HTML dengan `fs`. |
-| `web/src/lib/siklusku/akses.ts` | Fungsi murni untuk keputusan gerbang, supaya bisa diuji tanpa basis data. |
+| Objek `siklusku/siklusku.html` di bucket privat `produk-berkas` | HTML app, **tidak pernah di git**. Isinya kiriman pemilik dengan empat perubahan: rujukan manifest/ikon/SW dipindah ke `/siklusku/…`; Google Fonts diganti `@font-face` lokal; SW didaftarkan dengan `register('/siklusku/sw.js',{scope:'/siklusku'})`, dan pendaftaran ini juga berjalan di `localhost` supaya bisa diperiksa saat pengembangan. |
+| `web/.siklusku/siklusku.html` (gitignored) | Salinan kerja lokal dari objek di atas. |
+| `web/scripts/siklusku-unggah.ts` (`npm run siklusku:unggah`) | Memeriksa berkas dengan `periksaHtmlSiklusku`, lalu mengunggahnya ke bucket. Tanpa `--ya`, skrip hanya memeriksa. |
+| `web/src/lib/siklusku/periksa-html.ts` | Pemeriksa murni. Menolak origin pihak ketiga (termasuk `//host`), rujukan `/siklusku/…` yang tidak ada, aset di akar situs, serta pendaftaran SW atau manifest yang salah. |
+| `web/src/lib/siklusku/isi-app.ts` | Pemuat dari bucket: memo per instans dengan umur 5 menit. Galat tidak di-memo, dan isi lama dipakai bila penyegaran gagal. |
+| `web/src/app/siklusku/route.ts` | `GET` sebagai gerbang (di bawah). |
+| `web/src/lib/siklusku/akses.ts` | Fungsi murni untuk keputusan gerbang dan klasifikasi galat auth, supaya bisa diuji tanpa basis data. |
 | `web/public/siklusku/` | Manifest, `sw.js`, ikon, dan font. Semuanya publik karena bukan isi berbayar. |
 
 ### Gerbang `GET /siklusku`
 
-1. `penggunaSaatIni()` → bila ada pengguna, ambil peran dari `profilSaatIni()`. Admin atau
-   owner langsung **buka**.
+0. **Gangguan bukan penolakan.** Semua kondisi berikut dijawab `503` dengan `no-store` dan
+   `Retry-After`, tidak pernah dengan redirect:
+   - `auth.getUser()` gagal karena gangguan (`galatAuthAdalahGangguan`: galat jaringan, 5xx,
+     atau jawaban tanpa status);
+   - galat saat membaca profil;
+   - galat RPC `punya_produk`;
+   - galat saat mengunduh HTML dari bucket.
+
+   SW menghapus salinan offline hanya saat menerima redirect. Karena itu gangguan yang
+   diperlakukan sebagai penolakan akan menghapus app pembeli. Tidak ada yang lolos tanpa
+   jawaban "ya" dari basis data, jadi gerbang tetap gagal tertutup.
+1. `auth.getUser()` dipanggil langsung, karena `penggunaSaatIni()` membuang galatnya. Bila
+   ada pengguna, peran diambil dari `profiles` (`maybeSingle`; profil yang tidak ada
+   dianggap klien). Admin atau owner langsung **buka**.
 2. Klien dengan `idProdukSiklusku()` sah dan `punya_produk(id)` true → **buka**.
 3. Selain itu **tolak**:
    - ambil `slug, aktif` produk lewat `createPublikSupabase()`;
@@ -109,8 +130,8 @@ atas.
    - bila tidak ada pengguna, respons juga menulis cookie
      `padma_lanjut=/siklusku; Path=/; Max-Age=3600; SameSite=Lax`, sama dengan
      `titipTujuanDiPeramban`.
-4. Respons **buka** berupa HTML dengan header `Content-Type: text/html; charset=utf-8` dan
-   `Cache-Control: private, no-store`.
+4. Respons **buka** berupa HTML dari `ambilHtmlSiklusku()` (bucket privat) dengan header
+   `Content-Type: text/html; charset=utf-8` dan `Cache-Control: private, no-store`.
 
 ### Kembali sesudah login
 
@@ -145,8 +166,8 @@ handler yang memulangkan dokumen utuh.
     - 200 → simpan dengan kunci tetap `/siklusku`.
     - Redirect (`opaqueredirect`) → **hapus** `/siklusku` dari cache, lalu teruskan redirect
       itu. Inilah yang menutup akses offline sesudah akses berakhir.
-    - Hanya galat jaringan yang jatuh ke cache. Respons penolakan tidak pernah jatuh ke
-      cache.
+    - Galat jaringan dan 5xx (gangguan) jatuh ke cache tanpa menghapusnya. Respons
+      penolakan tidak pernah jatuh ke cache.
   - **aset lain di bawah `/siklusku/`:** pakai cache-first.
 
 ### `web/next.config.ts`
@@ -156,8 +177,7 @@ handler yang memulangkan dokumen utuh.
   `/siklusku/sw.js` adalah `/siklusku/`. Scope itu tidak mencakup `/siklusku`.
 - `redirects`: `has` host `siklusku.padmawellnessid.com`, source `/:path*` →
   `https://padmawellnessid.com/siklusku`, `permanent: false`.
-- `outputFileTracingIncludes`: `{ "/siklusku": ["./src/app/siklusku/siklusku.html"] }`. Tanpa
-  ini, berkas HTML tidak ikut ter-deploy ke fungsi Vercel.
+- Tanpa `outputFileTracingIncludes`. HTML tidak lagi dibaca dari berkas lokal (revisi 3).
 
 ### `web/src/proxy.ts`
 
@@ -173,6 +193,10 @@ komentarnya.
 
 ## Langkah manusia (tidak bisa dari repo)
 
+0. **HTML.** Unggah `web/.siklusku/siklusku.html` ke setiap proyek Supabase yang dipakai (dev
+   untuk preview, produksi untuk rilis) lewat `npm run siklusku:unggah -- … --ya`, dengan URL
+   dan service role proyek itu sebagai env proses. Selama objeknya belum ada, yang lolos
+   gerbang menerima 503.
 1. **Produk.** Buat atau pastikan produk Siklusku ada di `/admin/produk`, berstatus aktif, dan
    berisi ebook/video. Owner mengatur harga dan masa berlakunya. Salin UUID-nya dari URL
    `/admin/produk/<id>`.
@@ -200,10 +224,14 @@ komentarnya.
   `putuskanAksesSiklusku`, dan `tujuanTolakSiklusku`. Ini mencakup kegagalan yang tidak
   terlihat saat diklik: env kosong atau salah bentuk menutup semua klien, sementara admin dan
   owner tetap lolos.
+- **`web/tests/siklusku-periksa-html.test.ts`** (murni): pemeriksa HTML diuji dengan
+  potongan buatan. Ada satu uji tambahan atas salinan kerja lokal bila ada di mesin itu.
+  Pemeriksa yang sama menolak HTML asli kiriman klien dengan delapan pelanggaran.
+- **`web/tests/siklusku-isi-app.test.ts`** (murni): memo berumur, galat tidak di-memo, dan
+  isi lama dipakai saat penyegaran gagal.
 - **`web/tests/siklusku.test.ts`** (murni):
-  - HTML tidak ada di `public/`, dan tidak memuat origin pihak ketiga;
-  - setiap rujukan lokal ada;
-  - scope SW konsisten dengan header `Service-Worker-Allowed`;
+  - HTML tidak ada di `public/`;
+  - header `Service-Worker-Allowed` bernilai `/siklusku`;
   - ikon sesuai deklarasinya di manifest;
   - setiap berkas pra-cache ada;
   - konfigurasi `next.config` lengkap;

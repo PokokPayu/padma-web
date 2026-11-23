@@ -553,6 +553,19 @@ owner. **Path `/siklusku` tidak boleh dipindah:** catatan haid pengguna tersimpa
 di `localStorage` yang terikat ke origin, jadi alamat baru sama dengan catatan
 semua pengguna lama hilang.
 
+**HTML app tidak ada di repo ini, dan tidak boleh di-commit.** Repo ini publik,
+sedangkan app-nya berbayar. Salinan kerjanya ada di `web/.siklusku/siklusku.html`
+(gitignored), dan yang dibaca route adalah objek `siklusku/siklusku.html` di
+bucket privat `produk-berkas`. Mengubah isi app sama dengan mengunggahnya ulang
+lewat `npm run siklusku:unggah`. Skrip itu menolak berkas yang memuat origin pihak
+ketiga, merujuk aset yang tidak ada, atau salah mendaftarkan SW. Tanpa `--ya`
+skrip hanya memeriksa dan menyebut targetnya. Route memakai isi baru paling
+lambat 5 menit kemudian.
+
+0. **Unggah HTML** ke setiap proyek Supabase yang dipakai (dev untuk preview,
+   produksi untuk rilis):
+   `NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service role> npm run siklusku:unggah -- .siklusku/siklusku.html --ya`.
+   Bila objek ini belum ada, pembeli dan staf yang lolos gerbang menerima 503.
 1. **Produk:** pastikan produk Siklusku ada di `/admin/produk`, **aktif**, dan
    berisi ebook/video. Harga dan masa berlakunya diatur owner. Salin UUID-nya
    dari URL `/admin/produk/<id>`.
@@ -573,7 +586,8 @@ Batas yang perlu disampaikan ke pengguna:
   dalamnya memakai **email dan sandi**; login Google kemungkinan gagal di sana
   karena iOS membukanya di luar app.
 - App terpasang tetap terbuka saat offline sampai server menolaknya sekali saat
-  online.
+  online. Saat Supabase gangguan, route menjawab 503 dan SW tetap menampilkan
+  salinan offline; gangguan tidak pernah dianggap penolakan.
 
 **Membangun lingkungan lain (dev/staging): jalankan migrasinya, jangan restore
 dump skema.** Diukur 28 Sep 2026 saat menyiapkan dev: `supabase db dump` dari
