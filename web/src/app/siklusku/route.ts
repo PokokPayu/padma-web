@@ -7,14 +7,15 @@ import { ambilHtmlSiklusku } from "@/lib/siklusku/isi-app";
 import {
   PATH_SIKLUSKU,
   galatAuthAdalahGangguan,
-  idProdukSiklusku,
   putuskanAksesSiklusku,
   tujuanTolakSiklusku,
 } from "@/lib/siklusku/akses";
 
 /**
- * Gerbang Siklusku (spec 2026-11-23, revisi 3): app hanya untuk klien yang
- * punya akses aktif ke produk `SIKLUSKU_PRODUK_ID`, plus admin dan owner.
+ * Gerbang Siklusku (spec 2026-11-23, revisi 4): app hanya untuk klien yang
+ * punya akses aktif yang DIBEKUKAN menyertakan Siklusku saat dibeli — dari
+ * produk mana pun yang dicentang admin "Sertakan Siklusku" — plus admin dan
+ * owner. Pertanyaannya satu: `punya_siklusku()`.
  *
  * HTML app tidak ada di repo (repo ini publik) maupun di `public/` (berkas
  * publik dilayani sebelum kode apa pun berjalan). Ia diunduh dari bucket
@@ -28,7 +29,7 @@ import {
  * pembeli yang login dari halaman produk kembali ke app.
  *
  * GANGGUAN BUKAN PENOLAKAN. Bila Supabase tidak bisa ditanya (auth, profil,
- * `punya_produk`, atau storage), jawabannya 503 — tidak pernah redirect. SW
+ * `punya_siklusku`, atau storage), jawabannya 503 — tidak pernah redirect. SW
  * menghapus salinan offline saat menerima redirect (akses berakhir), jadi
  * memperlakukan gangguan sebagai penolakan akan menghapus app pembeli tepat
  * saat salinan offline itu dibutuhkan. 503 tetap gagal tertutup: tidak ada
@@ -68,18 +69,16 @@ export async function GET(request: Request) {
     peran = profil?.role ?? "klien";
   }
 
-  const idProduk = idProdukSiklusku();
-
-  // `punya_produk` hanya di-grant ke `authenticated`, dan hanya bermakna
+  // `punya_siklusku` hanya di-grant ke `authenticated`, dan hanya bermakna
   // bagi klien — staf tidak punya baris `clients`.
   let punya = false;
-  if (peran === "klien" && idProduk) {
-    const { data, error } = await supabase.rpc("punya_produk", { p_product_id: idProduk });
+  if (peran === "klien") {
+    const { data, error } = await supabase.rpc("punya_siklusku");
     if (error) return sedangGangguan();
     punya = data === true;
   }
 
-  if (putuskanAksesSiklusku({ peran, idProduk, punya }) === "buka") {
+  if (putuskanAksesSiklusku({ peran, punya }) === "buka") {
     let html: string;
     try {
       html = await ambilHtmlSiklusku();
@@ -94,17 +93,15 @@ export async function GET(request: Request) {
   // produk tayang, persis syarat halaman `/produk/<slug>` ada. Galat di sini
   // hanya memengaruhi ARAH redirect (katalog), bukan keputusan menolak — yang
   // sudah pasti dari jawaban basis data di atas.
-  const produk = idProduk
-    ? (
-        await createPublikSupabase()
-          .from("digital_products")
-          .select("slug, aktif")
-          .eq("id", idProduk)
-          .maybeSingle<{ slug: string; aktif: boolean }>()
-      ).data
-    : null;
+  const { data: tayang } = await createPublikSupabase()
+    .from("digital_products")
+    .select("slug")
+    .eq("aktif", true)
+    .eq("sertakan_siklusku", true)
+    .order("urutan");
+  const slugTayang = (tayang ?? []).map((p: { slug: string }) => p.slug);
 
-  const res = NextResponse.redirect(new URL(tujuanTolakSiklusku(produk), request.url));
+  const res = NextResponse.redirect(new URL(tujuanTolakSiklusku(slugTayang), request.url));
   if (!user) {
     res.cookies.set(COOKIE_LANJUT, PATH_SIKLUSKU, { path: "/", maxAge: 3600, sameSite: "lax" });
   }

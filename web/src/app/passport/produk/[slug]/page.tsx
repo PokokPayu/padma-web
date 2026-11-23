@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { ambilKlien } from "@/lib/passport/data";
 import { bacaIsiProduk } from "@/lib/passport/isi-produk";
-import { PATH_SIKLUSKU, idProdukSiklusku } from "@/lib/siklusku/akses";
+import { PATH_SIKLUSKU } from "@/lib/siklusku/akses";
 import { DaftarMateri } from "./daftar-materi";
 
 export const metadata = { title: "Produk" };
@@ -25,11 +25,19 @@ export default async function DaftarIsiProduk({
     .maybeSingle<{ id: string; judul: string; deskripsi: string; aktif: boolean }>();
   if (!produk) notFound();
 
-  const [bab, { data: punya }] = await Promise.all([
+  const [bab, { data: punya }, { data: akses }] = await Promise.all([
     bacaIsiProduk(produk.id),
     supabase.rpc("punya_produk", { p_product_id: produk.id }),
+    // Status Siklusku dibaca dari AKSES pembeli (beku saat beli, spec revisi 4),
+    // bukan dari setelan produk saat ini. RLS "entitlement: klien baca miliknya".
+    supabase
+      .from("digital_entitlements")
+      .select("dengan_siklusku")
+      .eq("product_id", produk.id)
+      .maybeSingle<{ dengan_siklusku: boolean }>(),
   ]);
   const pemilik = punya === true;
+  const aksesSiklusku = akses?.dengan_siklusku === true;
 
   return (
     <>
@@ -62,7 +70,7 @@ export default async function DaftarIsiProduk({
         </p>
       )}
 
-      {pemilik && produk.id === idProdukSiklusku() && (
+      {pemilik && aksesSiklusku && (
         <div className="mb-4 rounded-2xl border border-black/10 bg-white p-6 text-[13.5px] text-[#3C4C42]">
           <h2 className="font-serif text-lg text-ink">Siklusku</h2>
           <p className="mt-1 mb-4">
