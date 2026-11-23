@@ -13,6 +13,11 @@ export type ProdukPublik = {
   deskripsi: string;
   sampulObjek: string | null;
   masaBerlakuBulan: number | null;
+  /**
+   * Addon Siklusku menurut setelan SAAT INI — yang akan dibekukan bila
+   * pengunjung membeli sekarang (spec 2026-11-23 rev. 4).
+   */
+  sertakanSiklusku: boolean;
   jenisMateri: JenisMateri[];
   harga: number | null;
   hargaCoret: number | null;
@@ -44,6 +49,7 @@ type BarisProduk = {
   deskripsi: string;
   sampul_objek: string | null;
   masa_berlaku_bulan: number | null;
+  sertakan_siklusku: boolean;
   digital_product_materials: Array<{ jenis: JenisMateri }>;
 };
 type BarisHarga = { product_id: string; harga: number; harga_coret: number | null };
@@ -57,7 +63,7 @@ type BarisBab = {
 };
 
 const KOLOM_PRODUK =
-  "id, judul, slug, deskripsi, sampul_objek, masa_berlaku_bulan, digital_product_materials(jenis)";
+  "id, judul, slug, deskripsi, sampul_objek, masa_berlaku_bulan, sertakan_siklusku, digital_product_materials(jenis)";
 
 function urut<T extends { urutan: number; created_at: string }>(a: T, b: T): number {
   return a.urutan - b.urutan || a.created_at.localeCompare(b.created_at);
@@ -74,6 +80,7 @@ function rakit(produk: BarisProduk[], harga: BarisHarga[]): ProdukPublik[] {
       deskripsi: p.deskripsi,
       sampulObjek: p.sampul_objek,
       masaBerlakuBulan: p.masa_berlaku_bulan,
+      sertakanSiklusku: p.sertakan_siklusku,
       jenisMateri: p.digital_product_materials.map((m) => m.jenis),
       harga: h?.harga ?? null,
       hargaCoret: h?.harga_coret ?? null,

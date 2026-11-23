@@ -233,6 +233,19 @@ describe("punya_siklusku (sesi klien, bukan service role)", () => {
     expect(data?.dengan_siklusku).toBe(true);
   });
 
+  it("sesi admin bisa menyalakan dan mematikan sertakan_siklusku (RLS staf)", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: false });
+    const admin = await signInAs("admin@padma.test");
+    // `.select()` sesudah update: RLS yang menolak memulangkan NOL baris tanpa
+    // galat — tanpa ini, centang di panel "tersimpan" padahal tidak.
+    const nyala = await admin.from("digital_products").update({ sertakan_siklusku: true }).eq("id", p).select("sertakan_siklusku");
+    expect(nyala.error).toBeNull();
+    expect(nyala.data).toEqual([{ sertakan_siklusku: true }]);
+    const mati = await admin.from("digital_products").update({ sertakan_siklusku: false }).eq("id", p).select("sertakan_siklusku");
+    expect(mati.error).toBeNull();
+    expect(mati.data).toEqual([{ sertakan_siklusku: false }]);
+  });
+
   it("anon membaca sertakan_siklusku produk tayang", async () => {
     const p = await semaiProduk({ harga: 10_000, siklusku: true });
     const { data, error } = await anonClient().from("digital_products")

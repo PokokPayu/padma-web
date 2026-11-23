@@ -21,6 +21,8 @@ export type ProdukKelola = {
   urutan: number;
   sampulObjek: string | null;
   masaBerlakuBulan: number | null;
+  /** Addon Siklusku: setelan SAAT INI untuk pembelian berikutnya (spec 2026-11-23 rev. 4). */
+  sertakanSiklusku: boolean;
   jenisMateri: JenisMateri[];
   /** Isi LENGKAP: minimal satu materi, dan setiap materi sudah berisi. Syarat tayang. */
   adaIsi: boolean;
@@ -68,12 +70,13 @@ type BarisProduk = {
   urutan: number;
   sampul_objek: string | null;
   masa_berlaku_bulan: number | null;
+  sertakan_siklusku: boolean;
   digital_product_materials: BarisMateriRingkas[];
 };
 type BarisHarga = { product_id: string; harga: number; harga_coret: number | null };
 
 const KOLOM_PRODUK =
-  "id, judul, slug, deskripsi, aktif, urutan, sampul_objek, masa_berlaku_bulan, " +
+  "id, judul, slug, deskripsi, aktif, urutan, sampul_objek, masa_berlaku_bulan, sertakan_siklusku, " +
   "digital_product_materials(jenis, digital_product_files(count), digital_product_pages(count))";
 
 function lengkap(materi: BarisMateriRingkas[]): boolean {
@@ -95,6 +98,7 @@ function rakit(p: BarisProduk, h: BarisHarga | undefined | null): ProdukKelola {
     urutan: p.urutan,
     sampulObjek: p.sampul_objek,
     masaBerlakuBulan: p.masa_berlaku_bulan,
+    sertakanSiklusku: p.sertakan_siklusku,
     jenisMateri: p.digital_product_materials.map((m) => m.jenis),
     adaIsi: lengkap(p.digital_product_materials),
     harga: h?.harga ?? null,

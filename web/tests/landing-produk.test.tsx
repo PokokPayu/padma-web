@@ -13,6 +13,7 @@ function produk(ubah: Partial<ProdukPublik> = {}): ProdukPublik {
     deskripsi: "Dari pelekatan sampai pumping.",
     sampulObjek: null,
     masaBerlakuBulan: null,
+    sertakanSiklusku: false,
     jenisMateri: [],
     harga: 75_000,
     hargaCoret: 99_000,
