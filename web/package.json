@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:murni": "vitest run --config vitest.murni.config.ts",
+    "siklusku:unggah": "tsx scripts/siklusku-unggah.ts",
     "test:e2e": "tsx tests/e2e/access-matrix.e2e.ts",
     "test:e2e:daftar": "tsx tests/e2e/daftar-mandiri.e2e.ts",
     "test:e2e:funnel": "tsx tests/e2e/funnel-skrining.e2e.ts",

@@ -41,3 +41,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Siklusku (spec 2026-11-23, revisi 3): HTML app BERBAYAR dan repo ini PUBLIK.
+# Salinan kerjanya hidup di sini dan di bucket privat `produk-berkas`, tidak
+# pernah di git. Unggah lewat `scripts/siklusku-unggah.ts`.
+/.siklusku/
