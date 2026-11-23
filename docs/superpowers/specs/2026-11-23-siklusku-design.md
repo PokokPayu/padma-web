@@ -1,6 +1,9 @@
-# Siklusku di `padmawellnessid.com/siklusku` — rancangan singkat
+# Siklusku di `padmawellnessid.com/siklusku` — khusus pembeli produk tertentu
 
-Tanggal: 23 November 2026 · Status: menunggu persetujuan pemilik repo
+Tanggal: 23 November 2026.
+Status: revisi 2 — gerbang login + pembelian berlaku sejak rilis, menunggu persetujuan.
+Revisi 1 (b33988d) masih berupa tahap gratis-publik. Pemilik repo membatalkannya karena
+alur ini "sudah fix sesuai keinginan klien".
 
 ## Maksud
 
@@ -9,155 +12,205 @@ Isinya roda siklus, catatan haid, kuis mitos/fakta, tas siaga, dan tanda bahaya.
 satu berkas HTML (PWA) kiriman pemilik. Catatan haid tersimpan hanya di perangkat
 (`localStorage`).
 
-- **Tahap ini:** gratis, publik, tanpa login.
-- **Tahap berikutnya (tidak dikerjakan di sini):** perlu login dan membeli produk tertentu.
-  Pembeli mendapat ebook/video beserta tautan ke Siklusku.
+Siklusku hanya bisa dibuka oleh pengguna yang sudah login **dan** membeli produk yang
+ditentukan klien. Produk itu berisi ebook/video yang diisi lewat panel produk yang sudah
+ada, ditambah tautan ke Siklusku.
 
 ## Tujuan
 
-1. `https://padmawellnessid.com/siklusku` menyajikan app kiriman pemilik.
-2. App bisa dipasang ke layar utama: Android lewat "Instal aplikasi", iPhone lewat "Tambahkan
-   ke Layar Utama". Setelah kunjungan pertama, app tetap terbuka saat offline.
-3. Semua path di `siklusku.padmawellnessid.com` dialihkan ke `https://padmawellnessid.com/siklusku`.
-   Alamat ini berfungsi sebagai tautan pendek untuk Instagram.
-4. Janji privasi di app ("tidak dikirim ke PADMA atau pihak mana pun") benar secara harfiah.
-   App tidak membuat satu pun permintaan ke pihak ketiga, termasuk ke Google Fonts.
+1. `GET /siklusku` menyajikan app hanya kepada dua kelompok:
+   - **klien** yang `punya_produk(<produk Siklusku>)` bernilai true, artinya punya akses aktif
+     yang belum dicabut dan belum kedaluwarsa;
+   - **admin dan owner**, supaya bisa memeriksa isinya tanpa membeli.
+2. Pengunjung lain diarahkan ke halaman produk publik `/produk/<slug>`. Bila produk itu tidak
+   tayang atau tidak ditemukan, arahnya ke `/produk`.
+   - Pengunjung yang **belum login** sekalian dititipi cookie `padma_lanjut=/siklusku`,
+     sehingga sesudah login mereka kembali ke Siklusku.
+3. Di `/passport/produk/<slug>` untuk produk Siklusku, pemilik aktif melihat tombol
+   **Buka Siklusku**.
+4. **Masa berlaku habis** diperlakukan sama seperti ebook/video: app tertutup dan pengguna
+   diarahkan ke halaman produk untuk memperpanjang. Catatan haid tetap tersimpan di HP dan
+   muncul kembali begitu akses diperpanjang. Begitu server menolak saat pengguna online,
+   salinan app di HP ikut dihapus, sehingga app juga tidak bisa dibuka saat offline.
+5. App bisa dipasang ke layar utama, lalu terbuka saat offline bagi pemilik yang pernah
+   membukanya saat online.
+6. Semua path di `siklusku.padmawellnessid.com` dialihkan ke
+   `https://padmawellnessid.com/siklusku`.
+7. Halaman Siklusku tidak membuat satu pun permintaan ke pihak ketiga. Font di-host sendiri.
 
 ## Bukan tujuan
 
-- Login, gerbang produk, dan sinkron catatan ke server.
+- Sinkron catatan haid ke server.
 - Mengubah isi edukasi, kalimat, angka, atau aturan tanda bahaya.
-- Menambah tautan Siklusku di navigasi atau landing situs utama.
+- Kolom DB, jenis materi, atau UI admin baru untuk menandai produk. Produk dibuat lewat panel
+  yang sudah ada, dan penandanya disimpan di env (lihat Pendekatan).
+- Tombol Siklusku di halaman produk publik. Pemilik di sana sudah melihat tautan ke Passport.
+- Tautan Siklusku di navigasi atau landing situs.
 
 ## Anti-tujuan
 
-- **Origin berubah di kemudian hari.** Catatan pengguna terikat ke origin, sehingga mengganti
-  alamat sama dengan menghilangkan catatan semua pengguna lama. Origin dikunci di
-  `https://padmawellnessid.com` dengan path `/siklusku`, dan tahap login nanti wajib memakai
-  alamat yang sama.
-- **Siklusku dan app utama saling bergantung.** Siklusku tidak boleh ikut memuat layout,
-  analytics, atau sesi app utama. Sebaliknya, app utama tidak boleh membaca kunci
-  `siklusku-*`.
+- **Gerbang bisa dilewati.** Berkas HTML app tidak boleh tersedia di `public/`, karena
+  `/siklusku/index.html` akan terbuka bagi siapa pun tanpa melewati gerbang.
+- **Gerbang gagal terbuka.** Bila env produk kosong atau tidak berbentuk UUID, **tidak ada
+  klien** yang lolos. Hanya admin dan owner yang tetap bisa masuk.
+- **Origin berubah di kemudian hari.** Catatan pengguna terikat ke origin. Origin dikunci di
+  `https://padmawellnessid.com`, path `/siklusku`.
 
 ## Batasan
 
-- Kunci `localStorage` yang sudah dipakai berkas kiriman tidak boleh diganti: `siklusku-v3`,
-  `siklusku-kit`, `siklusku-banner`, dan kunci migrasi lama `siklusku-marks` /
-  `siklusku-menarke`.
-- Siklusku berbagi origin dengan app utama, jadi `localStorage` keduanya berada di wadah yang
-  sama. Ini harga yang sengaja dibayar supaya gerbang login nanti cukup berupa pengecekan
-  server.
-- Rilis mengikuti alur app utama: `development` → `main` → deploy Vercel.
+- Kunci `localStorage` tidak boleh berubah: `siklusku-v3`, `siklusku-kit`, `siklusku-banner`,
+  `siklusku-marks`, `siklusku-menarke`.
+- `localStorage` berada di origin yang sama dengan app utama. App utama tidak boleh membaca
+  kunci `siklusku-*`.
+- Rilis mengikuti alur `development` → `main` → deploy Vercel.
+- Produk Siklusku harus sudah ada di panel dan **aktif** sebelum rilis. Owner yang mengatur
+  harga dan masa berlakunya. Klien yang mengisi ebook/videonya.
+- `punya_produk` hanya di-grant ke `authenticated`, jadi hanya dipanggil bila ada pengguna.
 
 ## Pendekatan
 
+**Tempat app** (dipilih pemilik pada revisi 1):
+
 | # | Pendekatan | Keputusan |
 |---|---|---|
-| 1 | Path `/siklusku` di app Next.js utama, ditambah subdomain sebagai pengalih | **Dipilih pemilik.** Gerbang nanti cukup pengecekan server memakai `punya_produk(id)`. Login sudah berlaku di origin ini, dan origin tidak perlu dipindah. |
-| 2 | Subdomain sungguhan yang dilayani app utama | Ditolak. Gerbang nanti butuh cookie login lintas subdomain, sehingga aturan cookie seluruh app produksi yang sudah memproses pembayaran harus diubah. |
-| 3 | Situs statis di proyek Vercel terpisah | Ditolak. Gerbang hanya bisa dipasang di sisi peramban dan mudah dilewati, sedangkan memindahkannya nanti menghilangkan catatan pengguna. |
+| 1 | Path `/siklusku` di app Next.js utama, ditambah subdomain sebagai pengalih | **Dipilih.** Login PADMA sudah berlaku di origin ini, dan pemeriksaan akses dilakukan di server. |
+| 2 | Subdomain sungguhan yang dilayani app utama | Ditolak. Butuh cookie login lintas subdomain, sehingga aturan cookie seluruh app produksi harus diubah. |
+| 3 | Situs statis di proyek Vercel terpisah | Ditolak. Gerbangnya hanya bisa dipasang di sisi peramban dan mudah dilewati. |
+
+**Penanda produk Siklusku.** Ini keputusan saya, dan pemilik menyetujuinya bersama alur di
+atas.
+
+| # | Pendekatan | Keputusan |
+|---|---|---|
+| a | Env server `SIKLUSKU_PRODUK_ID` berisi UUID produk | **Dipilih.** Produknya tunggal dan sudah pasti, dan tidak perlu migrasi. ID dipakai, bukan slug, karena slug bisa diubah admin dari panel. |
+| b | Kolom `digital_products.membuka_siklusku` yang bisa dicentang di panel | Ditunda. Butuh migrasi dan UI admin, padahal belum ada kebutuhan lebih dari satu produk. |
+| c | Jenis materi baru "Siklusku" di dalam bab | Ditunda. Mengubah enum `material_kind`, UI admin, dan penampil materi. |
 
 ## Rancangan
 
-### Berkas di `web/public/siklusku/`
+### Berkas
 
-- **`index.html`** berasal dari berkas kiriman pemilik. Commit pertama menyimpannya **apa
-  adanya** supaya git menyimpan aslinya. Commit berikutnya hanya mengubah hal berikut:
-  - rujukan `/manifest.webmanifest`, `/favicon.png`, `/apple-touch-icon.png`, dan `/sw.js`
-    dipindah ke bawah `/siklusku/`;
-  - `<link>` beserta `preconnect` Google Fonts diganti `@font-face` lokal;
-  - `register('/siklusku/sw.js', { scope: '/siklusku' })`.
-- **`manifest.webmanifest`** berisi `name` "Siklusku · PADMA Wellness", `short_name`
-  "Siklusku", `start_url` `/siklusku`, `scope` `/siklusku`, `display` `standalone`,
-  `theme_color` `#143D30`, `background_color` `#F7F2E7`, serta ikon 192 dan 512. Ikon 512
-  disertai satu varian `maskable`.
-- **`sw.js`** memakai cache bernama versi.
-  - HTML memakai strategi *network-first* yang jatuh ke cache, supaya perubahan langsung
-    sampai.
-  - Font dan ikon memakai strategi *cache-first*.
-  - Hanya menangani GET same-origin di bawah `/siklusku`.
-  - Saat aktivasi, cache versi lama dihapus.
-- **Ikon** (`favicon.png`, `apple-touch-icon.png` 180, `icon-192.png`, `icon-512.png`,
-  `icon-maskable-512.png`) digambar dari cincin siklus di sampul: empat busur warna fase di atas
-  hijau tua `#143D30`. *Ini keputusan saya.*
-- **Font** berupa woff2 subset latin yang di-host sendiri. Lisensi kedua font OFL, dan berkas
-  lisensinya ikut disimpan.
-  - Bricolage Grotesque 500/700/800 (sumbu `opsz`).
-  - Atkinson Hyperlegible 400/700 tegak dan miring. Gaya miring wajib karena teks Inggris
-    (`.en`) ditulis miring.
+| Berkas | Isi |
+|---|---|
+| `web/src/app/siklusku/siklusku.html` | Commit pertama berisi kiriman pemilik **apa adanya**. Commit berikutnya hanya mengubah: rujukan manifest/ikon/SW dipindah ke `/siklusku/…`; Google Fonts diganti `@font-face` lokal; SW didaftarkan dengan `register('/siklusku/sw.js',{scope:'/siklusku'})`, dan pendaftaran ini juga berjalan di `localhost` supaya bisa diperiksa saat pengembangan. |
+| `web/src/app/siklusku/route.ts` | `GET` sebagai gerbang (di bawah). Runtime Node, membaca HTML dengan `fs`. |
+| `web/src/lib/siklusku/akses.ts` | Fungsi murni untuk keputusan gerbang, supaya bisa diuji tanpa basis data. |
+| `web/public/siklusku/` | Manifest, `sw.js`, ikon, dan font. Semuanya publik karena bukan isi berbayar. |
+
+### Gerbang `GET /siklusku`
+
+1. `penggunaSaatIni()` → bila ada pengguna, ambil peran dari `profilSaatIni()`. Admin atau
+   owner langsung **buka**.
+2. Klien dengan `idProdukSiklusku()` sah dan `punya_produk(id)` true → **buka**.
+3. Selain itu **tolak**:
+   - ambil `slug, aktif` produk lewat `createPublikSupabase()`;
+   - produk aktif → redirect 307 ke `/produk/<slug>`; produk tidak aktif atau tidak ada →
+     redirect ke `/produk`;
+   - bila tidak ada pengguna, respons juga menulis cookie
+     `padma_lanjut=/siklusku; Path=/; Max-Age=3600; SameSite=Lax`, sama dengan
+     `titipTujuanDiPeramban`.
+4. Respons **buka** berupa HTML dengan header `Content-Type: text/html; charset=utf-8` dan
+   `Cache-Control: private, no-store`.
+
+### Kembali sesudah login
+
+`tujuanProdukAman()` di `src/lib/auth/tujuan-produk.ts` menerima string `/siklusku` yang
+persis sama, sebagai pola ketiga. Ini diperlukan karena `/setelah-masuk` hanya
+memulangkan klien ke tujuan yang lolos fungsi itu.
+
+### Tombol di Passport
+
+Di `src/app/passport/produk/[slug]/page.tsx`, bila `pemilik` dan
+`produk.id === idProdukSiklusku()`, tampilkan kartu berisi `<a href="/siklusku">Buka
+Siklusku</a>`. Dipakai `<a>` biasa, bukan `next/link`, karena `/siklusku` adalah route
+handler yang memulangkan dokumen utuh.
+
+### PWA
+
+- **Manifest** (`/siklusku/manifest.webmanifest`):
+  - `id` `/siklusku`, `start_url` `/siklusku`, `scope` **`/`**, `display` `standalone`;
+  - `theme_color` `#143D30`, `background_color` `#F7F2E7`;
+  - ikon 192, 512, dan maskable 512.
+
+  Scope `/` adalah keputusan saya. Di iPhone, app layar utama punya cookie sendiri, jadi
+  login harus terjadi **di dalam** app. Halaman di luar scope dibuka iOS di jendela terpisah
+  yang loginnya tidak terbawa masuk ke app. Akibatnya di Android: tautan
+  `padmawellnessid.com` yang diketuk dari WhatsApp atau email bisa terbuka di jendela app
+  Siklusku yang terpasang. Semuanya tetap berfungsi, hanya bingkainya yang berbeda.
+- **SW** (`/siklusku/sw.js`, scope `/siklusku`, cache `siklusku-v1`):
+  - **install:** pra-cache manifest, ikon, dan font. Ambil juga `/siklusku` dengan
+    `redirect: 'manual'`, dan simpan hanya bila status 200. Lalu `skipWaiting`.
+  - **activate:** hapus cache `siklusku-*` versi lain, lalu `clients.claim`.
+  - **navigasi ke `/siklusku`:** pakai network-first.
+    - 200 → simpan dengan kunci tetap `/siklusku`.
+    - Redirect (`opaqueredirect`) → **hapus** `/siklusku` dari cache, lalu teruskan redirect
+      itu. Inilah yang menutup akses offline sesudah akses berakhir.
+    - Hanya galat jaringan yang jatuh ke cache. Respons penolakan tidak pernah jatuh ke
+      cache.
+  - **aset lain di bawah `/siklusku/`:** pakai cache-first.
 
 ### `web/next.config.ts`
 
-- **Rewrite** `/siklusku` → `/siklusku/index.html`.
-- **Header** `Service-Worker-Allowed: /siklusku` pada `/siklusku/sw.js`.
-  - **Jebakan:** halaman berada di `/siklusku` tanpa garis miring, karena Next mengalihkan
-    `/siklusku/` ke `/siklusku`. Scope bawaan SW di `/siklusku/sw.js` adalah `/siklusku/`, dan
-    scope itu tidak mencakup `/siklusku`. Tanpa header ini, halaman tidak pernah dikendalikan
-    SW, tidak bisa dibuka offline, dan Chrome tidak menawarkan instal. Kegagalan ini hanya
-    terlihat di DevTools.
-- **Redirect** dengan `has: [{ type: 'host', value: 'siklusku.padmawellnessid.com' }]`, source
-  `/:path*`, tujuan `https://padmawellnessid.com/siklusku`, `permanent: false`. Redirect
-  sementara dipilih supaya tujuannya bisa diubah tanpa tertahan cache peramban. *Ini keputusan
-  saya.*
+- `headers`: tambahkan `Service-Worker-Allowed: /siklusku` pada `/siklusku/sw.js`.
+  **Jebakan:** Next mengalihkan `/siklusku/` ke `/siklusku`, padahal scope bawaan SW di
+  `/siklusku/sw.js` adalah `/siklusku/`. Scope itu tidak mencakup `/siklusku`.
+- `redirects`: `has` host `siklusku.padmawellnessid.com`, source `/:path*` →
+  `https://padmawellnessid.com/siklusku`, `permanent: false`.
+- `outputFileTracingIncludes`: `{ "/siklusku": ["./src/app/siklusku/siklusku.html"] }`. Tanpa
+  ini, berkas HTML tidak ikut ter-deploy ke fungsi Vercel.
 
 ### `web/src/proxy.ts`
 
-Path `/siklusku` dikeluarkan dari `matcher`. Siklusku tidak butuh sesi, dan dengan begitu
-ketersediaannya tidak bergantung pada Supabase Auth. *Ini keputusan saya.* Tahap gerbang nanti
-memasukkannya kembali.
+`matcher` hanya melewati aset `siklusku/…` lewat lookahead negatif. `/siklusku` sendiri tetap
+melewati proxy seperti rute lain, supaya sesi Supabase disegarkan dengan cara yang sama.
+`/siklusku` **tidak** dimasukkan ke `PROTECTED_PREFIXES`, karena tujuan tolaknya halaman
+produk, bukan `/masuk`.
 
-### Langkah manusia (tidak bisa dari repo)
+### Env
 
-Kerjakan setelah perubahan ini ter-deploy di `main`:
+`SIKLUSKU_PRODUK_ID` hanya dibaca di server. Tambahkan ke `web/.env.example` beserta
+komentarnya.
 
-1. Buka Vercel → proyek PADMA → Settings → Domains, lalu tambahkan
-   `siklusku.padmawellnessid.com`. **Jangan** pasang redirect di Vercel, karena pengalihan
-   sudah ditangani app.
-2. Di pengelola DNS domain, pasang CNAME `siklusku` ke nilai yang ditampilkan Vercel.
-3. Tunggu sertifikat terbit, lalu buka `https://siklusku.padmawellnessid.com` dan pastikan
-   halamannya berpindah ke `/siklusku`.
+## Langkah manusia (tidak bisa dari repo)
 
-## Uji
+1. **Produk.** Buat atau pastikan produk Siklusku ada di `/admin/produk`, berstatus aktif, dan
+   berisi ebook/video. Owner mengatur harga dan masa berlakunya. Salin UUID-nya dari URL
+   `/admin/produk/<id>`.
+2. **Vercel → Environment Variables.** Isi `SIKLUSKU_PRODUK_ID` = UUID itu untuk Production,
+   dan juga untuk Preview bila dipakai, lalu redeploy.
+3. Sesudah ter-deploy di `main`, buka Vercel → Domains dan tambahkan
+   `siklusku.padmawellnessid.com` tanpa redirect Vercel. Pasang CNAME `siklusku` ke nilai yang
+   ditampilkan Vercel, lalu tunggu sertifikat terbit.
+4. **Cek produksi:**
+   - belum login → `/siklusku` mendarat di halaman produk;
+   - akun pembeli → app terbuka;
+   - tombol di Passport tampil;
+   - subdomain dialihkan ke `/siklusku`.
 
-Ada tiga tingkat:
+## Batas yang diketahui (disampaikan ke pengguna)
 
-- **Penuh:** cakupan tingkat dipangkas, ditambah uji struktur ikon dan cache SW.
-- **Dipangkas (saran):** satu berkas uji murni `web/tests/siklusku.test.ts` yang menguji hal
-  yang tidak terlihat saat diklik manual:
-  - `index.html` tidak memuat origin pihak ketiga, kecuali tautan footer ke Instagram dan situs
-    PADMA. Font Google yang tersisa tetap tampak benar di layar, sehingga pelanggaran privasi
-    ini tidak terdeteksi secara visual.
-  - `next.config` memuat rewrite, header `Service-Worker-Allowed`, dan redirect host.
-  - `start_url` dan `scope` di manifest berada di dalam scope SW.
-- **Nol uji baru.**
+- Di iPhone, app layar utama punya login sendiri, jadi pengguna masuk sekali lagi di dalamnya
+  memakai **email dan sandi**. Login Google kemungkinan gagal di sana karena dibuka di luar
+  app oleh iOS.
+- App yang terpasang tetap terbuka saat offline sampai server menolaknya sekali saat online.
 
-Apa pun tingkatnya, `npx tsc --noEmit` dan `npm run lint` tetap wajib dijalankan.
+## Uji (tingkat dipangkas)
 
-**Cek manual:**
-
-- `curl` lokal untuk `/siklusku`, `/siklusku/`, dan redirect host (`-H 'Host: siklusku.padmawellnessid.com'`).
-- Chrome DevTools → Application: manifest terbaca tanpa galat dan SW aktif; halaman tetap
-  terbuka setelah dimuat ulang dalam keadaan offline.
-- iPhone: Tambahkan ke Layar Utama, lalu pastikan ikon dan judulnya benar.
-
-## Catatan untuk tahap gerbang (tidak dikerjakan sekarang)
-
-- Siklusku menjadi satu produk di katalog, dan halaman produknya di `/passport/produk/[slug]`
-  menampilkan tautan ke `/siklusku`.
-- Gerbang dijalankan di server untuk `/siklusku`:
-  - pengunjung yang belum login diarahkan ke `/masuk?lanjut=/siklusku`;
-  - pengunjung yang sudah login tapi `punya_produk(<id>)` bernilai false diarahkan ke halaman
-    produk.
-- Pertanyaan yang harus dijawab saat itu:
-  - SW yang menyimpan HTML membuat app tetap terbuka offline setelah masa berlaku habis.
-    Apakah itu diterima?
-  - Di iPhone, app layar utama punya cookie sendiri, sehingga pembeli perlu login sekali lagi
-    di dalam app terpasang.
-  - Bagaimana dengan pengguna tahap gratis? Catatan mereka tetap ada karena origin-nya sama,
-    tetapi mereka akan terkena gerbang. Apakah mereka mendapat akses gratis?
-
-## Diserahkan ke pembangun
-
-Hal-hal berikut diputuskan pembangun: urutan commit setelah commit "asli apa adanya", ukuran
-piksel ikon favicon, nama cache SW, dan cara mengambil berkas font. Syaratnya, berkas font
-berasal dari rilis resmi kedua font tersebut.
+- **`web/tests/siklusku-akses.test.ts`** (murni): `idProdukSiklusku`,
+  `putuskanAksesSiklusku`, dan `tujuanTolakSiklusku`. Ini mencakup kegagalan yang tidak
+  terlihat saat diklik: env kosong atau salah bentuk menutup semua klien, sementara admin dan
+  owner tetap lolos.
+- **`web/tests/siklusku.test.ts`** (murni):
+  - HTML tidak ada di `public/`, dan tidak memuat origin pihak ketiga;
+  - setiap rujukan lokal ada;
+  - scope SW konsisten dengan header `Service-Worker-Allowed`;
+  - ikon sesuai deklarasinya di manifest;
+  - setiap berkas pra-cache ada;
+  - konfigurasi `next.config` lengkap;
+  - `matcher` proxy melewati aset tapi tetap memproses `/siklusku`.
+- **`web/tests/tujuan-produk.test.ts`**: menerima `/siklusku`, dan menolak `/siklusku/x`,
+  `/sikluskux`, serta `/siklusku?x=1`.
+- Wajib: `npx tsc --noEmit` dan `eslint` atas berkas yang disentuh.
+- **Manual:** respons `curl` untuk pengunjung yang belum login, lalu peramban dengan akun
+  pembeli, akun bukan pembeli, dan admin. Keduanya mencakup instal, offline, dan penutupan
+  offline sesudah akses dicabut.
