@@ -5,10 +5,11 @@
 // halaman `/siklusku` itu sendiri.
 //
 // Halaman app BERGERBANG: hanya pembeli produk Siklusku yang menerimanya.
-// Karena itu salinan HTML di cache hanya dipakai saat JARINGAN gagal. Respons
-// penolakan dari server (redirect ke halaman produk) diteruskan apa adanya dan
-// sekaligus MENGHAPUS salinan itu — begitu akses berakhir dan HP sempat
-// online, app juga tidak lagi terbuka saat offline.
+// Karena itu salinan HTML di cache hanya dipakai saat jaringan gagal atau
+// server GANGGUAN (5xx — route menjawab 503 bila Supabase tidak bisa ditanya).
+// Respons penolakan dari server (redirect ke halaman produk) diteruskan apa
+// adanya dan sekaligus MENGHAPUS salinan itu — begitu akses berakhir dan HP
+// sempat online, app juga tidak lagi terbuka saat offline.
 //
 // Naikkan CACHE setiap kali daftar STATIS atau isinya berubah; aktivasi
 // menghapus cache `siklusku-*` versi lain.
@@ -72,6 +73,11 @@ async function navigasiHalaman(request) {
     await cache.put(HALAMAN, res.clone());
   } else if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
     await cache.delete(HALAMAN);
+  } else if (res.status >= 500) {
+    // Gangguan server (route menjawab 503 bila Supabase tidak bisa ditanya)
+    // BUKAN penolakan: perlakukan seperti jaringan putus, dan jangan hapus
+    // salinan pembeli.
+    return (await cache.match(HALAMAN)) || res;
   }
   return res;
 }

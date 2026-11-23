@@ -40,6 +40,24 @@ export function putuskanAksesSiklusku(a: {
 }
 
 /**
+ * Apakah galat `auth.getUser()` berarti Supabase sedang GANGGUAN, bukan
+ * "pengunjung ini belum login"? auth-js tidak melempar saat jaringan putus —
+ * ia memulangkan `{ user: null, error }` — jadi tanpa pembedaan ini pembeli
+ * yang membuka app saat gangguan ditolak, dan SW menghapus salinan offline-nya.
+ *
+ * Belum login: tidak ada sesi (`AuthSessionMissingError`), atau server Auth
+ * MENOLAK token dengan 4xx. Gangguan: galat jaringan
+ * (`AuthRetryableFetchError`, apa pun statusnya), 5xx, atau jawaban tanpa
+ * status (bukan JSON). Struktural, tanpa mengimpor auth-js, supaya tetap murni.
+ */
+export function galatAuthAdalahGangguan(galat: { name?: string; status?: number } | null): boolean {
+  if (!galat) return false;
+  if (galat.name === "AuthRetryableFetchError") return true;
+  const status = galat.status ?? 0;
+  return !(status >= 400 && status < 500);
+}
+
+/**
  * Ke mana pengunjung yang ditolak diarahkan. `/produk/<slug>` hanya ada untuk
  * produk yang masih tayang; produk yang dinonaktifkan admin akan berakhir di
  * 404, jadi arahnya katalog.

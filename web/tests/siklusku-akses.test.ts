@@ -7,7 +7,12 @@
  * setiap klien, bukan membukanya.
  */
 import { describe, it, expect, vi } from "vitest";
-import { idProdukSiklusku, putuskanAksesSiklusku, tujuanTolakSiklusku } from "@/lib/siklusku/akses";
+import {
+  galatAuthAdalahGangguan,
+  idProdukSiklusku,
+  putuskanAksesSiklusku,
+  tujuanTolakSiklusku,
+} from "@/lib/siklusku/akses";
 
 const ID = "3f2b8c1e-9a4d-4e7f-b6a2-0c5d8e1f2a3b";
 
@@ -36,6 +41,25 @@ describe("putuskanAksesSiklusku", () => {
     [{ peran: "admin", idProduk: null, punya: false }, "buka"],
     [{ peran: "owner", idProduk: null, punya: false }, "buka"],
   ] as const)("%j → %s", (a, hasil) => expect(putuskanAksesSiklusku(a)).toBe(hasil));
+});
+
+/**
+ * Temuan tinjauan akhir: auth-js tidak melempar saat jaringan putus — ia
+ * memulangkan `{ user: null, error }`. Tanpa pembedaan ini, pembeli yang
+ * membuka app saat Supabase gangguan dianggap "belum login", dialihkan ke
+ * katalog, dan SW menghapus salinan offline-nya.
+ */
+describe("galatAuthAdalahGangguan", () => {
+  it.each([
+    [null, false],
+    [{ name: "AuthSessionMissingError", status: 400 }, false], // tidak ada sesi = belum login
+    [{ name: "AuthApiError", status: 401 }, false],             // JWT ditolak = belum login
+    [{ name: "AuthApiError", status: 403 }, false],
+    [{ name: "AuthRetryableFetchError", status: 0 }, true],     // jaringan putus
+    [{ name: "AuthRetryableFetchError", status: 503 }, true],
+    [{ name: "AuthApiError", status: 500 }, true],
+    [{ name: "AuthUnknownError" }, true],                         // jawaban bukan JSON
+  ] as const)("%j → %s", (galat, hasil) => expect(galatAuthAdalahGangguan(galat)).toBe(hasil));
 });
 
 describe("tujuanTolakSiklusku", () => {
