@@ -98,6 +98,11 @@ export default async function ProdukDetailPage({
               <TautanKeranjang />
             </div>
             <h1 className="text-[22px] font-bold leading-snug text-ink">{produk.judul}</h1>
+            {produk.sertakanSiklusku && (
+              <p className="mt-2 inline-block rounded-full bg-pine/10 px-3 py-1 text-[12px] font-bold text-pine">
+                Termasuk Siklusku
+              </p>
+            )}
 
             <HargaProduk
               slug={produk.slug}

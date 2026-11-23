@@ -1,45 +1,21 @@
 /**
- * Keputusan gerbang `/siklusku` (spec 2026-11-23, revisi 2) — fungsi murni.
+ * Keputusan gerbang `/siklusku` (spec 2026-11-23, revisi 4) — fungsi murni.
  *
  * Yang dikunci di sini buta bagi klik manual: pemilik repo menguji sebagai
- * admin, dan admin SELALU lolos. Env yang kosong atau salah ketik di Vercel
- * tidak akan pernah terlihat dari akun admin — tetapi harus menutup pintu bagi
- * setiap klien, bukan membukanya.
+ * admin, dan admin SELALU lolos. Klien hanya lolos bila basis data menjawab
+ * "ya" lewat `punya_siklusku()` — tidak ada env atau setelan produk yang bisa
+ * membuka pintu bagi klien tanpa akses.
  */
-import { describe, it, expect, vi } from "vitest";
-import {
-  galatAuthAdalahGangguan,
-  idProdukSiklusku,
-  putuskanAksesSiklusku,
-  tujuanTolakSiklusku,
-} from "@/lib/siklusku/akses";
-
-const ID = "3f2b8c1e-9a4d-4e7f-b6a2-0c5d8e1f2a3b";
-
-describe("idProdukSiklusku", () => {
-  it("menerima UUID, memangkas spasi, dan mengecilkan huruf", () => {
-    expect(idProdukSiklusku(ID)).toBe(ID);
-    expect(idProdukSiklusku(` ${ID.toUpperCase()} `)).toBe(ID);
-  });
-  it.each(["", "abc", `${ID}x`, "paket-siklusku"])("menolak %s", (v) =>
-    expect(idProdukSiklusku(v)).toBeNull());
-  it("tanpa argumen membaca env SIKLUSKU_PRODUK_ID", () => {
-    vi.stubEnv("SIKLUSKU_PRODUK_ID", ID);
-    expect(idProdukSiklusku()).toBe(ID);
-    vi.stubEnv("SIKLUSKU_PRODUK_ID", "");
-    expect(idProdukSiklusku()).toBeNull();
-    vi.unstubAllEnvs();
-  });
-});
+import { describe, it, expect } from "vitest";
+import { galatAuthAdalahGangguan, putuskanAksesSiklusku, tujuanTolakSiklusku } from "@/lib/siklusku/akses";
 
 describe("putuskanAksesSiklusku", () => {
   it.each([
-    [{ peran: null, idProduk: ID, punya: false }, "tolak"],
-    [{ peran: "klien", idProduk: ID, punya: true }, "buka"],
-    [{ peran: "klien", idProduk: ID, punya: false }, "tolak"],
-    [{ peran: "klien", idProduk: null, punya: true }, "tolak"], // env kosong → gagal tertutup
-    [{ peran: "admin", idProduk: null, punya: false }, "buka"],
-    [{ peran: "owner", idProduk: null, punya: false }, "buka"],
+    [{ peran: null, punya: false }, "tolak"],
+    [{ peran: "klien", punya: true }, "buka"],
+    [{ peran: "klien", punya: false }, "tolak"],
+    [{ peran: "admin", punya: false }, "buka"],
+    [{ peran: "owner", punya: false }, "buka"],
   ] as const)("%j → %s", (a, hasil) => expect(putuskanAksesSiklusku(a)).toBe(hasil));
 });
 
@@ -63,9 +39,10 @@ describe("galatAuthAdalahGangguan", () => {
 });
 
 describe("tujuanTolakSiklusku", () => {
-  it("produk aktif → halaman produknya; nonaktif atau tidak ada → katalog", () => {
-    expect(tujuanTolakSiklusku({ slug: "paket-siklusku", aktif: true })).toBe("/produk/paket-siklusku");
-    expect(tujuanTolakSiklusku({ slug: "paket-siklusku", aktif: false })).toBe("/produk");
-    expect(tujuanTolakSiklusku(null)).toBe("/produk");
+  it("tepat satu produk tayang bercentang → halaman produknya", () => {
+    expect(tujuanTolakSiklusku(["paket-siklusku"])).toBe("/produk/paket-siklusku");
+  });
+  it.each([[[]], [["a", "b"]]])("%j → katalog, tidak memilih secara acak", (slug) => {
+    expect(tujuanTolakSiklusku(slug)).toBe("/produk");
   });
 });

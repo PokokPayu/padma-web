@@ -85,6 +85,24 @@ export function FormProduk({
           className={KELAS_MEDAN}
         />
       </label>
+      {/* Addon Siklusku (spec 2026-11-23 rev. 4). Kotak ini SELALU dirender —
+          aksi membaca "tidak dikirim" sebagai "tidak dicentang". */}
+      <label className="flex items-start gap-2.5 rounded-lg border border-panel-border bg-panel-bg p-3">
+        <input
+          name="sertakan_siklusku"
+          type="checkbox"
+          value="1"
+          defaultChecked={produk?.sertakanSiklusku ?? false}
+          className="mt-0.5 h-4 w-4"
+        />
+        <span>
+          <span className="block text-[13px] font-semibold text-panel-ink">Sertakan Siklusku</span>
+          <span className="mt-0.5 block text-[11px] text-panel-muted/80">
+            Pembeli produk ini juga mendapat akses Siklusku. Mencabut centang tidak mencabut akses
+            pembeli lama.
+          </span>
+        </span>
+      </label>
       {produk && (
         <label>
           <span className={KELAS_LABEL}>Urutan tampil</span>

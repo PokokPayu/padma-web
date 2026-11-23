@@ -43,6 +43,11 @@ type Berhasil = { ok: true };
 function segarkanProduk() {
   revalidatePath("/admin/produk");
   revalidatePath("/produk");
+  // Halaman ber-slug di-cache 300 detik (`revalidate`), dan `/produk` saja
+  // tidak menyegarkannya. Lencana "Termasuk Siklusku" dirender di sana: tanpa
+  // ini, sesudah centang dicabut pembeli bisa membayar mengira Siklusku
+  // termasuk, padahal yang dibekukan saat checkout `false` (spec 2026-11-23 rev. 4).
+  revalidatePath("/produk/[slug]", "page");
 }
 
 /** Medan bersama `simpanProduk` dan `perbaruiProduk`, sudah tervalidasi. */
@@ -51,6 +56,7 @@ function periksaMedanProduk(formData: FormData): Gagal | {
   judul: string;
   slug: string;
   deskripsi: string;
+  sertakanSiklusku: boolean;
 } {
   const judul = periksaJudul(String(formData.get("judul") ?? ""));
   if (!judul.ok) return { ok: false, pesan: judul.pesan };
@@ -65,7 +71,13 @@ function periksaMedanProduk(formData: FormData): Gagal | {
     return { ok: false, pesan: `Deskripsi maksimal ${PANJANG_DESKRIPSI_MAKS} karakter.` };
   }
 
-  return { ok: true, judul: judul.nilai, slug: slug.nilai, deskripsi };
+  // Addon Siklusku (spec 2026-11-23 rev. 4). Kotak centang yang tidak dicentang
+  // tidak mengirim apa pun — satu-satunya pemanggil, FormProduk, SELALU
+  // merender kotaknya, jadi "tidak ada" memang berarti "tidak dicentang".
+  // Mengubahnya tidak menyentuh akses yang sudah terbit (beku saat beli).
+  const sertakanSiklusku = formData.get("sertakan_siklusku") === "1";
+
+  return { ok: true, judul: judul.nilai, slug: slug.nilai, deskripsi, sertakanSiklusku };
 }
 
 /**
@@ -88,6 +100,7 @@ export async function simpanProduk(formData: FormData): Promise<Dibuat | Gagal> 
       judul: medan.judul,
       slug: medan.slug,
       deskripsi: medan.deskripsi,
+      sertakan_siklusku: medan.sertakanSiklusku,
     })
     .select("id");
 
@@ -131,6 +144,7 @@ export async function perbaruiProduk(id: string, formData: FormData): Promise<Be
       judul: medan.judul,
       slug: medan.slug,
       deskripsi: medan.deskripsi,
+      sertakan_siklusku: medan.sertakanSiklusku,
       urutan,
     })
     .eq("id", id)
