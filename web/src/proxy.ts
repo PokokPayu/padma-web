@@ -61,6 +61,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|webp)$).*)",
+    // `siklusku/` (dengan garis miring) melewati ASET publik Siklusku — font,
+    // ikon, manifest, sw.js — yang tidak butuh sesi. `/siklusku` sendiri
+    // TETAP diproses: gerbangnya membaca sesi, dan penyegaran token harus
+    // terjadi di sini seperti di rute lain (spec 2026-11-23).
+    "/((?!_next/static|_next/image|favicon.ico|siklusku/|.*\\.(?:svg|png|jpg|webp)$).*)",
   ],
 };

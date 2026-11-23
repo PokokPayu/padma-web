@@ -1,0 +1,17 @@
+{
+  "id": "/siklusku",
+  "name": "Siklusku · PADMA Wellness",
+  "short_name": "Siklusku",
+  "description": "Belajar siklus haid bersama orang tua. Roda siklus, catatan haid, dan tanda bahaya.",
+  "lang": "id",
+  "start_url": "/siklusku",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#143D30",
+  "background_color": "#F7F2E7",
+  "icons": [
+    { "src": "/siklusku/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/siklusku/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/siklusku/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
