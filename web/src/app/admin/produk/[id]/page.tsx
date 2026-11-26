@@ -9,6 +9,7 @@ import { FormProduk } from "../form-produk";
 import { ringkasJumlahMateri, statusAkses, formatTanggalAkses } from "@/lib/produk/status";
 import { PengunggahSampul } from "./pengunggah-sampul";
 import { EditorIsi } from "./editor-isi";
+import { TombolBerikanSiklusku } from "./tombol-berikan-siklusku";
 
 export const metadata = { title: "Detail produk" };
 
@@ -26,7 +27,16 @@ function PillAktif({ aktif }: { aktif: boolean }) {
   );
 }
 
-type Pembeli = { nama: string; diberikanPada: string; sumber: string; berlaku: string };
+type Pembeli = {
+  nama: string;
+  diberikanPada: string;
+  sumber: string;
+  berlaku: string;
+  /** Akses belum kedaluwarsa (yang dicabut sudah disaring di kueri). */
+  aktif: boolean;
+  /** Status Siklusku pada AKSES ini — beku saat beli, bukan setelan produk. */
+  siklusku: boolean;
+};
 
 const LABEL_SUMBER: Record<string, string> = {
   beli: "Beli",
@@ -38,7 +48,7 @@ async function daftarPembeli(productId: string): Promise<Pembeli[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("digital_entitlements")
-    .select("diberikan_pada, sumber, berlaku_sampai, clients(nama)")
+    .select("diberikan_pada, sumber, berlaku_sampai, dengan_siklusku, clients(nama)")
     .eq("product_id", productId)
     .is("dicabut_pada", null)
     .order("diberikan_pada", { ascending: false })
@@ -46,6 +56,7 @@ async function daftarPembeli(productId: string): Promise<Pembeli[]> {
       diberikan_pada: string;
       sumber: string;
       berlaku_sampai: string | null;
+      dengan_siklusku: boolean;
       clients: { nama: string } | null;
     }>>();
   if (error) throw new Error(`Gagal membaca daftar pembeli: ${error.message}`);
@@ -60,6 +71,8 @@ async function daftarPembeli(productId: string): Promise<Pembeli[]> {
         s.keadaan === "selamanya" ? "Selamanya"
         : s.keadaan === "aktif" ? `s.d. ${formatTanggalAkses(s.sampai)}`
         : `Habis ${formatTanggalAkses(s.sampai)}`,
+      aktif: s.keadaan !== "habis",
+      siklusku: b.dengan_siklusku,
     };
   });
 }
@@ -76,6 +89,9 @@ export default async function DetailProdukPage({
   if (!produk) notFound();
 
   const [pembeli, bab] = await Promise.all([daftarPembeli(id), ambilIsiProduk(id)]);
+  // Sama persis dengan syarat RPC berikan_siklusku_pembeli_aktif (belum dicabut —
+  // sudah disaring kueri —, belum kedaluwarsa, belum bersiklusku).
+  const belumSiklusku = pembeli.filter((b) => b.aktif && !b.siklusku).length;
 
   return (
     <main>
@@ -106,6 +122,9 @@ export default async function DetailProdukPage({
         </Kartu>
 
         <Kartu judul="Pembeli">
+          {produk.sertakanSiklusku && belumSiklusku > 0 && (
+            <TombolBerikanSiklusku productId={id} jumlah={belumSiklusku} />
+          )}
           {pembeli.length === 0 ? (
             <p className="text-[12.5px] italic text-panel-muted">
               Belum ada yang memiliki akses produk ini.
@@ -118,6 +137,7 @@ export default async function DetailProdukPage({
                   <Th>Tanggal</Th>
                   <Th>Sumber</Th>
                   <Th>Masa berlaku</Th>
+                  <Th>Siklusku</Th>
                 </tr>
               </thead>
               <tbody>
@@ -129,6 +149,7 @@ export default async function DetailProdukPage({
                     </Td>
                     <Td>{b.sumber}</Td>
                     <Td>{b.berlaku}</Td>
+                    <Td>{b.siklusku ? "✓" : "—"}</Td>
                   </tr>
                 ))}
               </tbody>

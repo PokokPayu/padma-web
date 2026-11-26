@@ -35,7 +35,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { perbaruiProduk } = await import("@/app/admin/produk/aksi");
+const { perbaruiProduk, berikanSiklusku } = await import("@/app/admin/produk/aksi");
+const ANANDA_CLIENT_ID = "44444444-4444-4444-4444-444444444401";
 
 const produkUji: string[] = [];
 
@@ -80,6 +81,24 @@ describe("perbaruiProduk — centang Sertakan Siklusku", () => {
     const r = await perbaruiProduk(p.id, formulir({ judul: "PAD-UJI Centang", slug: p.slug, urutan: "0" }));
     expect(r).toEqual({ ok: true });
     expect(await sertakan(p.id)).toBe(false);
+  });
+
+  it("berikanSiklusku: pembeli aktif tanpa Siklusku diberi, jumlahnya dipulangkan (revisi 5)", async () => {
+    const p = await semaiProduk(false);
+    await svc.from("digital_entitlements").insert({ client_id: ANANDA_CLIENT_ID, product_id: p.id, sumber: "gratis" });
+    await svc.from("digital_products").update({ sertakan_siklusku: true }).eq("id", p.id);
+    const r = await berikanSiklusku(p.id);
+    expect(r).toEqual({ ok: true, jumlah: 1 });
+    const { data } = await svc.from("digital_entitlements").select("dengan_siklusku")
+      .eq("client_id", ANANDA_CLIENT_ID).eq("product_id", p.id).single();
+    expect(data!.dengan_siklusku).toBe(true);
+  });
+
+  it("berikanSiklusku: produk tanpa centang ditolak dengan pesan basis data", async () => {
+    const p = await semaiProduk(false);
+    const r = await berikanSiklusku(p.id);
+    expect(r.ok).toBe(false);
+    expect(r.ok === false && r.pesan).toContain("tidak menyertakan Siklusku");
   });
 
   it("menyegarkan halaman produk publik ber-slug yang di-cache, tempat lencana dirender", async () => {

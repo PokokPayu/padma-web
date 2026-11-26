@@ -244,3 +244,24 @@ export async function nonaktifkanProduk(id: string): Promise<Berhasil | Gagal> {
   segarkanProduk();
   return { ok: true };
 }
+
+/**
+ * Tombol "Berikan Siklusku ke pembeli aktif" (spec 2026-11-23 rev. 5).
+ *
+ * Status Siklusku dibekukan saat beli, jadi pembeli LAMA dari produk yang baru
+ * dicentang tidak mendapatkannya. Ini satu-satunya jalan sadar untuk mereka:
+ * RPC `berikan_siklusku_pembeli_aktif` hanya menyentuh akses produk ini yang
+ * masih aktif (belum dicabut, belum kedaluwarsa) dan belum bersiklusku, dan
+ * menolak produk tanpa centang. Pembelian berikutnya tetap mengikuti centang.
+ */
+export async function berikanSiklusku(id: string): Promise<{ ok: true; jumlah: number } | Gagal> {
+  await requireRole(["admin", "owner"]);
+  const supabase = await createServerSupabase();
+
+  const { data, error } = await supabase.rpc("berikan_siklusku_pembeli_aktif", { p_product_id: id });
+  if (error?.code === "42501") return { ok: false, pesan: "Hak akses ditolak." };
+  if (error) return { ok: false, pesan: error.message };
+
+  revalidatePath("/admin/produk/[id]", "page");
+  return { ok: true, jumlah: typeof data === "number" ? data : 0 };
+}
