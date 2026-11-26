@@ -45,4 +45,9 @@ describe("tujuanTolakSiklusku", () => {
   it.each([[[]], [["a", "b"]]])("%j → katalog, tidak memilih secara acak", (slug) => {
     expect(tujuanTolakSiklusku(slug)).toBe("/produk");
   });
+  it("pembeli yang aksesnya habis → produk tayang MILIKNYA, mendahului aturan umum (revisi 5)", () => {
+    expect(tujuanTolakSiklusku(["a", "b"], "milik")).toBe("/produk/milik");
+    expect(tujuanTolakSiklusku([], "milik")).toBe("/produk/milik");
+    expect(tujuanTolakSiklusku(["a"], null)).toBe("/produk/a");
+  });
 });

@@ -44,7 +44,12 @@ export function galatAuthAdalahGangguan(galat: { name?: string; status?: number 
  * menyertakan Siklusku. Tepat satu → halamannya; nol atau lebih dari satu →
  * katalog, supaya tidak memilih salah satu produk secara sewenang-wenang (dan
  * `/produk/<slug>` produk nonaktif berakhir di 404).
+ *
+ * Revisi 5: `slugMilik` — produk tayang yang PERNAH memberi pembeli ini
+ * Siklusku (aksesnya kini habis) — mendahului aturan umum, supaya ia diarahkan
+ * ke produk yang bisa ia perpanjang, bukan ke katalog.
  */
-export function tujuanTolakSiklusku(slugTayang: string[]): string {
+export function tujuanTolakSiklusku(slugTayang: string[], slugMilik: string | null = null): string {
+  if (slugMilik) return `/produk/${slugMilik}`;
   return slugTayang.length === 1 ? `/produk/${slugTayang[0]}` : "/produk";
 }
