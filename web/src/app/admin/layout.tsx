@@ -26,6 +26,7 @@ export default async function AdminLayout({
       antrean={antrean}
       nama={nama}
       peran={role === "owner" ? "Owner" : "Admin"}
+      bisaKeOwner={role === "owner"}
     >
       {children}
     </NavAdmin>

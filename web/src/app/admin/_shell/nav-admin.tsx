@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { KerangkaPanel } from "@/app/_shell/panel/kerangka";
-import type { ItemMenu } from "@/app/_shell/panel/sidebar";
+import type { ItemMenu, Tautan } from "@/app/_shell/panel/sidebar";
 import type { Antrean } from "@/lib/admin/antrean";
 
 // `badge` menunjuk medan Antrean yang dipakai, bukan angkanya — supaya satu
@@ -52,6 +52,21 @@ const MENU: Array<Omit<ItemMenu, "jumlah"> & { badge?: keyof Antrean }> = [
 // Sisanya tetap terjangkau lewat drawer.
 const RINGKAS = ["/admin/skrining", "/admin/klien", "/admin/sesi", "/admin/bayar"];
 
+// JALAN PULANG ke panel owner — pasangan dari "Buka Panel Admin" di
+// `owner/_shell/nav-owner.tsx`. Tanpanya owner yang menyeberang ke /admin
+// tidak punya tautan balik dan harus mengetik URL sendiri.
+//
+// HANYA untuk owner: /owner dijaga `requireRole(["owner"])`, jadi bagi admin
+// biasa tautan ini selalu berujung penolakan. Sengaja bukan anggota MENU
+// (alasannya sama dengan di panel owner): ia jalan keluar, bukan tujuan, dan
+// tidak boleh ikut menyala sebagai `aria-current`.
+const PULANG_KE_OWNER: Tautan = {
+  href: "/owner",
+  label: "Kembali ke Panel Owner",
+  labelRingkas: "Owner",
+  ikon: "keluar",
+};
+
 /**
  * Shell panel admin: daftar menu + perakitnya.
  *
@@ -67,11 +82,14 @@ export function NavAdmin({
   antrean,
   nama,
   peran,
+  bisaKeOwner = false,
   children,
 }: {
   antrean: Antrean;
   nama: string;
   peran: string;
+  /** Diturunkan dari peran hasil `requireRole` di layout, bukan dari label `peran`. */
+  bisaKeOwner?: boolean;
   children: ReactNode;
 }) {
   const menu: ItemMenu[] = MENU.map((m) => ({
@@ -91,6 +109,7 @@ export function NavAdmin({
       labelBottomBar="Navigasi panel admin"
       nama={nama}
       peran={peran}
+      jalanKeluar={bisaKeOwner ? PULANG_KE_OWNER : undefined}
       catatan={
         <>
           <b className="text-panel-ink">Money firewall</b> — tidak ada angka

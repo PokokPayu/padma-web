@@ -124,7 +124,11 @@ const NOL: Antrean = {
   kabariBidan: 0,
 };
 
-function markupNav(pathname: string, antrean: Antrean = NOL): string {
+function markupNav(
+  pathname: string,
+  antrean: Antrean = NOL,
+  { bisaKeOwner }: { bisaKeOwner?: boolean } = {},
+): string {
   rute.kini = pathname;
   return renderToStaticMarkup(
     // NavAdmin mewajibkan `children` di tipenya (bukan opsional), jadi
@@ -136,7 +140,8 @@ function markupNav(pathname: string, antrean: Antrean = NOL): string {
     createElement(NavAdmin, {
       antrean,
       nama: "Admin PADMA",
-      peran: "Admin",
+      peran: bisaKeOwner ? "Owner" : "Admin",
+      bisaKeOwner,
       children: null,
     }),
   );
@@ -460,6 +465,43 @@ describe("navigasi admin", () => {
     ]) {
       expect([...m.matchAll(new RegExp(`href="${href}"`, "g"))], href).toHaveLength(1);
     }
+  });
+
+  // JALAN PULANG ke /owner. Panel owner sudah punya "Buka Panel Admin", tetapi
+  // arah sebaliknya tidak ada: owner yang menyeberang ke /admin terjebak dan
+  // harus mengetik URL sendiri. Tautan ini HANYA untuk owner — admin biasa
+  // ditolak `requireRole(["owner"])` di /owner, jadi menampilkannya kepada
+  // admin berarti memasang tombol yang selalu berakhir di penolakan.
+  it("admin biasa TIDAK melihat tautan ke panel owner", () => {
+    const m = markupNav("/admin");
+    expect(m).not.toContain('href="/owner"');
+    expect(m).not.toContain("Panel Owner");
+  });
+
+  it("owner punya jalan pulang ke /owner di sidebar DAN bar bawah", () => {
+    const m = markupNav("/admin", NOL, { bisaKeOwner: true });
+    expect([...m.matchAll(/href="\/owner"/g)]).toHaveLength(2);
+    expect(m).toContain("Kembali ke Panel Owner");
+    // Lima belas tujuan + empat bar bawah + dua jalan pulang. Tidak ada
+    // tujuan admin yang ikut hilang atau tergandakan demi tautan ini.
+    expect([...m.matchAll(/<a\b/g)]).toHaveLength(15 + 4 + 2);
+  });
+
+  it("tautan /owner tidak pernah ditandai sebagai tujuan aktif", () => {
+    for (const p of ["/admin", "/admin/skrining", "/admin/pengaturan"]) {
+      const m = markupNav(p, NOL, { bisaKeOwner: true });
+      for (const tag of m.match(/<a[^>]*>/g) ?? []) {
+        if (tag.includes('href="/owner"')) {
+          expect(tag, p).not.toContain('aria-current="page"');
+        }
+      }
+    }
+  });
+
+  it("layout menurunkan bisaKeOwner dari peran hasil requireRole, bukan dari label tampilan", () => {
+    expect(baca("src/app/admin/layout.tsx")).toMatch(
+      /bisaKeOwner=\{\s*role\s*===\s*"owner"\s*\}/,
+    );
   });
 
   it("menyediakan sidebar DAN bar bawah, masing-masing berlabel", () => {
