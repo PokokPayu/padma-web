@@ -70,6 +70,15 @@ export function KartuProduk({ produk }: { produk: ProdukPublik }) {
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="font-serif text-lg text-night">{produk.judul}</h3>
+        {/* Spec revisi 5: bila beberapa produk menyertakan Siklusku, pengunjung yang
+            ditolak di /siklusku mendarat di katalog ini — tanda ini satu-satunya
+            petunjuk produk mana yang membukanya. Setelan SAAT INI, seperti
+            lencana di halaman produk. */}
+        {produk.sertakanSiklusku && (
+          <p className="w-fit rounded-full bg-pine/10 px-2.5 py-0.5 text-[11.5px] font-bold text-pine">
+            Termasuk Siklusku
+          </p>
+        )}
         {produk.deskripsi !== "" && (
           <p className="line-clamp-2 text-[13px] text-ink-soft">{produk.deskripsi}</p>
         )}

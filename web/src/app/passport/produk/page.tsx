@@ -5,6 +5,8 @@ import { periksaPesananMenggantung } from "@/lib/pesanan/periksa-menggantung";
 import { ringkasJumlahMateri, statusAkses, formatTanggalAkses } from "@/lib/produk/status";
 import { urlSampulPublik } from "@/lib/produk/objek";
 import { hitungKeranjang } from "@/lib/keranjang/baca";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { PATH_SIKLUSKU } from "@/lib/siklusku/akses";
 
 // Judul mengandalkan template `%s · PADMA` di root layout.
 export const metadata = { title: "Pembelian Saya" };
@@ -27,7 +29,15 @@ export default async function HalamanProdukSaya() {
   // yang karena itu dipicu dari peramban.
   await periksaPesananMenggantung();
 
-  const [produk, isiKeranjang] = await Promise.all([produkSaya(klien.id), hitungKeranjang()]);
+  const supabase = await createServerSupabase();
+  const [produk, isiKeranjang, { data: punyaSiklusku }] = await Promise.all([
+    produkSaya(klien.id),
+    hitungKeranjang(),
+    // Spec revisi 5: pembeli tidak boleh harus MENEBAK bahwa Siklusku ada di
+    // dalam halaman detail salah satu produknya. Pertanyaan yang sama dengan
+    // gerbang `/siklusku`, jadi kartu ini tampil tepat bagi yang akan lolos.
+    supabase.rpc("punya_siklusku"),
+  ]);
 
   return (
     <section className="rounded-2xl border border-black/10 bg-white p-6">
@@ -37,6 +47,21 @@ export default async function HalamanProdukSaya() {
           produk digital yang Anda miliki
         </span>
       </h1>
+      {punyaSiklusku === true && (
+        <div className="mb-4 rounded-xl border border-black/10 bg-paper p-4 text-[13.5px] text-[#3C4C42]">
+          <h2 className="font-serif text-lg text-ink">Siklusku</h2>
+          <p className="mt-1 mb-3">
+            Roda siklus, catatan haid, dan tanda bahaya. Pasang di layar utama HP supaya catatan tidak hilang.
+          </p>
+          {/* `<a>`, bukan `Link`: /siklusku adalah route handler yang memulangkan dokumen utuh. */}
+          <a
+            href={PATH_SIKLUSKU}
+            className="inline-block rounded-xl bg-pine px-4 py-2 text-[13px] font-bold text-[#F5EEDC]"
+          >
+            Buka Siklusku
+          </a>
+        </div>
+      )}
       {isiKeranjang > 0 && (
         <Link
           href="/passport/keranjang"

@@ -547,13 +547,19 @@ kebetulan membuka halamannya lagi (Lapis 1b). Sumbernya spec DOKU §8
 
 **Siklusku (`/siklusku` + `siklusku.padmawellnessid.com`)**
 
-Spec: `docs/superpowers/specs/2026-11-23-siklusku-design.md` (revisi 4). App ini
+Spec: `docs/superpowers/specs/2026-11-23-siklusku-design.md` (revisi 5). App ini
 hanya terbuka bagi klien yang punya akses aktif **yang menyertakan Siklusku**,
 plus admin dan owner. Admin menambahkan Siklusku ke produk mana pun lewat centang
 **"Sertakan Siklusku"** di form produk. Statusnya dibekukan saat beli: mencabut
 centang tidak mencabut akses pembeli lama, dan mencentang belakangan tidak memberi
 kepada pembeli lama. Produk **gratis** yang dicentang memberi Siklusku gratis
 kepada siapa pun yang mengambilnya.
+
+**Pembeli lama dari produk yang baru dicentang** diberi Siklusku lewat tombol
+**"Berikan Siklusku ke N pembeli aktif"** di kartu Pembeli halaman
+`/admin/produk/<id>`. Tombol ini hanya menyentuh akses yang masih aktif dan dipakai
+secara sadar, dengan konfirmasi. Kolom **Siklusku** di tabel itu menunjukkan siapa
+yang sudah punya.
 
 **Path `/siklusku` tidak boleh dipindah:** catatan haid pengguna tersimpan
 di `localStorage` yang terikat ke origin, jadi alamat baru sama dengan catatan
@@ -572,10 +578,11 @@ lambat 5 menit kemudian.
    produksi untuk rilis):
    `NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service role> npm run siklusku:unggah -- .siklusku/siklusku.html --ya`.
    Bila objek ini belum ada, pembeli dan staf yang lolos gerbang menerima 503.
-1. **Migrasi `20261123100000_siklusku_addon` di produksi, SEBELUM kode
-   di-deploy.** Ikuti prosedur rilis 19 Nov: backup, dry-run, lalu push dari folder
-   sementara. Migrasi duluan aman: kode lama tetap jalan di atas skema baru, dan
-   semua nilai bawaannya `false`.
+1. **Migrasi `20261123100000_siklusku_addon` DAN
+   `20261126100000_siklusku_berikan_pembeli` di produksi, dalam satu push, SEBELUM
+   kode di-deploy.** Ikuti prosedur rilis 19 Nov: backup, dry-run (keduanya harus
+   tercantum), lalu push dari folder sementara. Migrasi duluan aman: kode lama tetap
+   jalan di atas skema baru, dan semua nilai bawaannya `false`.
 
    **Urutan terbalik merusak lebih dari Siklusku.** Katalog publik dan loader
    admin kini membaca kolom `sertakan_siklusku`. Tanpa kolom itu:

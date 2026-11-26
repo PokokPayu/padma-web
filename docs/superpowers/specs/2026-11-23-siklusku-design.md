@@ -1,7 +1,10 @@
 # Siklusku di `padmawellnessid.com/siklusku` — khusus pembeli produk tertentu
 
 Tanggal: 23 November 2026.
-Status: revisi 4 — disetujui. Gerbang login + pembelian berlaku sejak rilis.
+Status: revisi 5 — disetujui pemilik 26 Nov. Gerbang login + pembelian berlaku sejak rilis.
+- Revisi 5 (26 Nov): Siklusku tampil di "Pembelian Saya" dan di kartu katalog; pembeli yang
+  aksesnya habis diarahkan ke produk miliknya; tombol admin **"Berikan Siklusku ke pembeli
+  aktif"**; uji pembekuan diperketat. Lihat bagian "Revisi 5".
 - Revisi 4 (23 Nov, sesudah merge d59a6a5): admin memilih produk mana yang **menyertakan
   Siklusku** lewat centang di form produk, dan statusnya **dibekukan saat beli**. Env
   `SIKLUSKU_PRODUK_ID` dihapus. Lihat bagian "Addon per produk (revisi 4)". Bagian lain di
@@ -245,6 +248,50 @@ membaca `sertakan_siklusku`:
 - `/siklusku` menjawab 503.
 
 Obatnya: jalankan migrasinya.
+
+### Revisi 5 (26 Nov)
+
+**Kenapa:** pemilik membuka "Pembelian Saya" sebagai Ananda di dev dan tidak menemukan Siklusku
+di mana pun. Penyebabnya dua: tombol "Buka Siklusku" hanya ada di halaman detail produk, dan
+pembelian lama dibekukan tanpa Siklusku. Revisi 4 tidak punya jalan bagi pembeli lama.
+Pemilik memilih mempertahankan aturan pembekuan, tapi menambah tombol admin yang dipakai secara
+sadar.
+
+1. **"Pembelian Saya"** (`/passport/produk`): bila `punya_siklusku()` bernilai true, tampilkan
+   kartu **Siklusku** di atas daftar produk, berisi `<a href="/siklusku">Buka Siklusku</a>`.
+2. **Kartu katalog** (`/produk`): lencana **"Termasuk Siklusku"** bila `sertakanSiklusku`,
+   mengikuti setelan saat ini, sama seperti halaman produk.
+3. **Pembeli yang aksesnya habis:** saat ditolak di `/siklusku`, klien yang pernah punya akses
+   `dengan_siklusku` (tidak dicabut) atas produk yang masih tayang **dan masih dicentang**
+   diarahkan ke halaman produk itu untuk memperpanjang. Produk yang centangnya dicabut
+   dilewati, karena membelinya ulang membekukan `false` (temuan tinjauan akhir). Bila ada beberapa, dipilih yang `diberikan_pada`-nya paling baru. Bila tidak
+   ada, berlaku aturan revisi 4.
+4. **Tombol admin "Berikan Siklusku ke pembeli aktif"** di kartu **Pembeli** halaman
+   `/admin/produk/<id>`:
+   - Tampil hanya bila produk itu `sertakan_siklusku`. Teksnya menyebut jumlah pembeli aktif yang
+     belum punya Siklusku, dan ada konfirmasi sebelum dijalankan.
+   - Memanggil RPC `berikan_siklusku_pembeli_aktif(p_product_id uuid) returns integer`
+     (`security definer`):
+     - hanya admin dan owner (`user_role()`); selain itu galat `42501`;
+     - produk harus `sertakan_siklusku = true`; selain itu galat `P0001`;
+     - mengisi `dengan_siklusku = true` pada akses produk itu yang belum dicabut, belum
+       kedaluwarsa, dan belum `dengan_siklusku`;
+     - memulangkan jumlah baris yang berubah.
+   - Trigger `bekukan_siklusku_akses` menerima nilai `dengan_siklusku` apa adanya **hanya**
+     bila penanda transaksi `padma.siklusku_manual = 'on'` terpasang. Penanda itu hanya dipasang
+     RPC ini, dengan `set_config(…, true)` yang berlaku sebatas transaksi. Klien memang tidak
+     punya hak tulis ke tabel ini.
+   - Tabel pembeli di halaman itu mendapat kolom **Siklusku** (✓ / —).
+   - Tidak ada tombol cabut massal. Pencabutan akses pembeli sudah ada.
+5. **Uji pembekuan diperketat**, mengikuti lima butir peninjau:
+   - cabang "perubahan lain tetap" diuji dengan kasus yang membedakan;
+   - 2b dibedakan antara membaca item dan membaca produk;
+   - 2a memeriksa bahwa penautan benar-benar terjadi;
+   - kasus `false` pada `punya_siklusku` memeriksa dulu bahwa barisnya `true`;
+   - ditambah kasus akses milik klien lain.
+
+**Migrasi:** `20261126100000_siklusku_berikan_pembeli.sql`. Di produksi, migrasi ini didorong
+**bersama** migrasi addon dalam satu langkah, sebelum kode di-deploy.
 
 ## Langkah manusia (tidak bisa dari repo)
 

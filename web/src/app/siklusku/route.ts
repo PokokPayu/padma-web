@@ -7,6 +7,7 @@ import { ambilHtmlSiklusku } from "@/lib/siklusku/isi-app";
 import {
   PATH_SIKLUSKU,
   galatAuthAdalahGangguan,
+  pilihSlugMilik,
   putuskanAksesSiklusku,
   tujuanTolakSiklusku,
 } from "@/lib/siklusku/akses";
@@ -101,7 +102,31 @@ export async function GET(request: Request) {
     .order("urutan");
   const slugTayang = (tayang ?? []).map((p: { slug: string }) => p.slug);
 
-  const res = NextResponse.redirect(new URL(tujuanTolakSiklusku(slugTayang), request.url));
+  // Revisi 5: klien yang PERNAH mendapat Siklusku dan aksesnya kini habis
+  // diarahkan ke produk tayang miliknya — tempat ia bisa memperpanjang — bukan
+  // ke katalog. Akses yang DICABUT tidak diikutkan: ia tidak bisa diperpanjang.
+  // Akses dibaca lewat SESI klien (RLS "klien baca miliknya"); galat di sini
+  // hanya mengubah arah, bukan keputusan menolak.
+  let slugMilik: string | null = null;
+  if (peran === "klien") {
+    const { data: milik } = await supabase
+      .from("digital_entitlements")
+      .select("product_id")
+      .eq("dengan_siklusku", true)
+      .is("dicabut_pada", null)
+      .order("diberikan_pada", { ascending: false });
+    const idMilik = (milik ?? []).map((m: { product_id: string }) => m.product_id);
+    if (idMilik.length > 0) {
+      const { data: tayangMilik } = await createPublikSupabase()
+        .from("digital_products")
+        .select("id, slug, sertakan_siklusku")
+        .eq("aktif", true)
+        .in("id", idMilik);
+      slugMilik = pilihSlugMilik(idMilik, tayangMilik ?? []);
+    }
+  }
+
+  const res = NextResponse.redirect(new URL(tujuanTolakSiklusku(slugTayang, slugMilik), request.url));
   if (!user) {
     res.cookies.set(COOKIE_LANJUT, PATH_SIKLUSKU, { path: "/", maxAge: 3600, sameSite: "lax" });
   }

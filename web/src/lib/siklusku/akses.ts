@@ -44,7 +44,32 @@ export function galatAuthAdalahGangguan(galat: { name?: string; status?: number 
  * menyertakan Siklusku. Tepat satu → halamannya; nol atau lebih dari satu →
  * katalog, supaya tidak memilih salah satu produk secara sewenang-wenang (dan
  * `/produk/<slug>` produk nonaktif berakhir di 404).
+ *
+ * Revisi 5: `slugMilik` — produk tayang yang PERNAH memberi pembeli ini
+ * Siklusku (aksesnya kini habis) — mendahului aturan umum, supaya ia diarahkan
+ * ke produk yang bisa ia perpanjang, bukan ke katalog.
  */
-export function tujuanTolakSiklusku(slugTayang: string[]): string {
+/**
+ * Produk milik pembeli tempat ia bisa MEMPERPANJANG Siklusku (revisi 5).
+ * `idUrut`: produk dari akses bersiklusku miliknya yang tidak dicabut, terbaru
+ * dulu. `produkTayang`: produk tayang di antaranya. Yang dipilih harus masih
+ * DICENTANG: membeli ulang produk yang centangnya dicabut membekukan `false`,
+ * jadi mengarahkan ke sana berarti menyuruh pembeli membayar tanpa mendapat
+ * Siklusku (temuan tinjauan akhir revisi 5).
+ */
+export function pilihSlugMilik(
+  idUrut: string[],
+  produkTayang: Array<{ id: string; slug: string; sertakan_siklusku: boolean }>,
+): string | null {
+  const layak = new Map(produkTayang.filter((p) => p.sertakan_siklusku).map((p) => [p.id, p.slug]));
+  for (const id of idUrut) {
+    const slug = layak.get(id);
+    if (slug !== undefined) return slug;
+  }
+  return null;
+}
+
+export function tujuanTolakSiklusku(slugTayang: string[], slugMilik: string | null = null): string {
+  if (slugMilik) return `/produk/${slugMilik}`;
   return slugTayang.length === 1 ? `/produk/${slugTayang[0]}` : "/produk";
 }
