@@ -49,6 +49,26 @@ export function galatAuthAdalahGangguan(galat: { name?: string; status?: number 
  * Siklusku (aksesnya kini habis) — mendahului aturan umum, supaya ia diarahkan
  * ke produk yang bisa ia perpanjang, bukan ke katalog.
  */
+/**
+ * Produk milik pembeli tempat ia bisa MEMPERPANJANG Siklusku (revisi 5).
+ * `idUrut`: produk dari akses bersiklusku miliknya yang tidak dicabut, terbaru
+ * dulu. `produkTayang`: produk tayang di antaranya. Yang dipilih harus masih
+ * DICENTANG: membeli ulang produk yang centangnya dicabut membekukan `false`,
+ * jadi mengarahkan ke sana berarti menyuruh pembeli membayar tanpa mendapat
+ * Siklusku (temuan tinjauan akhir revisi 5).
+ */
+export function pilihSlugMilik(
+  idUrut: string[],
+  produkTayang: Array<{ id: string; slug: string; sertakan_siklusku: boolean }>,
+): string | null {
+  const layak = new Map(produkTayang.filter((p) => p.sertakan_siklusku).map((p) => [p.id, p.slug]));
+  for (const id of idUrut) {
+    const slug = layak.get(id);
+    if (slug !== undefined) return slug;
+  }
+  return null;
+}
+
 export function tujuanTolakSiklusku(slugTayang: string[], slugMilik: string | null = null): string {
   if (slugMilik) return `/produk/${slugMilik}`;
   return slugTayang.length === 1 ? `/produk/${slugTayang[0]}` : "/produk";

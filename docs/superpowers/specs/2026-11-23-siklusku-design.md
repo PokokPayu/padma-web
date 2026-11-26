@@ -1,7 +1,7 @@
 # Siklusku di `padmawellnessid.com/siklusku` — khusus pembeli produk tertentu
 
 Tanggal: 23 November 2026.
-Status: revisi 5 — menunggu persetujuan. Gerbang login + pembelian berlaku sejak rilis.
+Status: revisi 5 — disetujui pemilik 26 Nov. Gerbang login + pembelian berlaku sejak rilis.
 - Revisi 5 (26 Nov): Siklusku tampil di "Pembelian Saya" dan di kartu katalog; pembeli yang
   aksesnya habis diarahkan ke produk miliknya; tombol admin **"Berikan Siklusku ke pembeli
   aktif"**; uji pembekuan diperketat. Lihat bagian "Revisi 5".
@@ -262,8 +262,9 @@ sadar.
 2. **Kartu katalog** (`/produk`): lencana **"Termasuk Siklusku"** bila `sertakanSiklusku`,
    mengikuti setelan saat ini, sama seperti halaman produk.
 3. **Pembeli yang aksesnya habis:** saat ditolak di `/siklusku`, klien yang pernah punya akses
-   `dengan_siklusku` atas produk yang masih tayang diarahkan ke halaman produk itu untuk
-   memperpanjang. Bila ada beberapa, dipilih yang `diberikan_pada`-nya paling baru. Bila tidak
+   `dengan_siklusku` (tidak dicabut) atas produk yang masih tayang **dan masih dicentang**
+   diarahkan ke halaman produk itu untuk memperpanjang. Produk yang centangnya dicabut
+   dilewati, karena membelinya ulang membekukan `false` (temuan tinjauan akhir). Bila ada beberapa, dipilih yang `diberikan_pada`-nya paling baru. Bila tidak
    ada, berlaku aturan revisi 4.
 4. **Tombol admin "Berikan Siklusku ke pembeli aktif"** di kartu **Pembeli** halaman
    `/admin/produk/<id>`:

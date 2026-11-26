@@ -7,7 +7,12 @@
  * membuka pintu bagi klien tanpa akses.
  */
 import { describe, it, expect } from "vitest";
-import { galatAuthAdalahGangguan, putuskanAksesSiklusku, tujuanTolakSiklusku } from "@/lib/siklusku/akses";
+import {
+  galatAuthAdalahGangguan,
+  pilihSlugMilik,
+  putuskanAksesSiklusku,
+  tujuanTolakSiklusku,
+} from "@/lib/siklusku/akses";
 
 describe("putuskanAksesSiklusku", () => {
   it.each([
@@ -49,5 +54,29 @@ describe("tujuanTolakSiklusku", () => {
     expect(tujuanTolakSiklusku(["a", "b"], "milik")).toBe("/produk/milik");
     expect(tujuanTolakSiklusku([], "milik")).toBe("/produk/milik");
     expect(tujuanTolakSiklusku(["a"], null)).toBe("/produk/a");
+  });
+});
+
+/**
+ * Temuan tinjauan akhir revisi 5: arah "perpanjang di sini" hanya jujur bila
+ * membeli ulang produk itu SEKARANG memang memberi Siklusku — yaitu produk yang
+ * masih tayang DAN masih dicentang. Produk yang centangnya dicabut membekukan
+ * `false` saat dibeli ulang: pembeli membayar dan tetap tidak mendapat Siklusku.
+ */
+describe("pilihSlugMilik", () => {
+  const P = (id: string, sertakan_siklusku: boolean) => ({ id, slug: `slug-${id}`, sertakan_siklusku });
+
+  it("produk terbaru yang centangnya dicabut dilewati → produk lebih lama yang masih dicentang", () => {
+    expect(pilihSlugMilik(["baru", "lama"], [P("baru", false), P("lama", true)])).toBe("slug-lama");
+  });
+  it("produk terbaru yang tidak tayang (tak ada di daftar) dilewati", () => {
+    expect(pilihSlugMilik(["nonaktif", "lama"], [P("lama", true)])).toBe("slug-lama");
+  });
+  it("urutan akses (terbaru dulu) yang menentukan, bukan urutan daftar produk", () => {
+    expect(pilihSlugMilik(["b", "a"], [P("a", true), P("b", true)])).toBe("slug-b");
+  });
+  it("tak ada yang memenuhi → null (jatuh ke aturan umum)", () => {
+    expect(pilihSlugMilik(["x"], [P("x", false)])).toBeNull();
+    expect(pilihSlugMilik([], [])).toBeNull();
   });
 });

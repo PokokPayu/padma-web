@@ -7,6 +7,7 @@ import { ambilHtmlSiklusku } from "@/lib/siklusku/isi-app";
 import {
   PATH_SIKLUSKU,
   galatAuthAdalahGangguan,
+  pilihSlugMilik,
   putuskanAksesSiklusku,
   tujuanTolakSiklusku,
 } from "@/lib/siklusku/akses";
@@ -118,11 +119,10 @@ export async function GET(request: Request) {
     if (idMilik.length > 0) {
       const { data: tayangMilik } = await createPublikSupabase()
         .from("digital_products")
-        .select("id, slug")
+        .select("id, slug, sertakan_siklusku")
         .eq("aktif", true)
         .in("id", idMilik);
-      const slugPerId = new Map((tayangMilik ?? []).map((p: { id: string; slug: string }) => [p.id, p.slug]));
-      slugMilik = idMilik.map((id) => slugPerId.get(id)).find((s) => s !== undefined) ?? null;
+      slugMilik = pilihSlugMilik(idMilik, tayangMilik ?? []);
     }
   }
 
