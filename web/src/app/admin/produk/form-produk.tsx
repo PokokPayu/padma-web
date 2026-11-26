@@ -38,13 +38,20 @@ export function FormProduk({
     <form
       action={(fd) =>
         mulai(async () => {
-          const r = produk ? await perbaruiProduk(produk.id, fd) : await simpanProduk(fd);
-          if (r.ok) {
+          if (produk) {
+            const r = await perbaruiProduk(produk.id, fd);
+            if (!r.ok) return setPesan(r.pesan);
             setPesan(null);
             router.push(hrefTutup);
-          } else {
-            setPesan(r.pesan);
+            return;
           }
+          const r = await simpanProduk(fd);
+          if (!r.ok) return setPesan(r.pesan);
+          setPesan(null);
+          // Produk baru lahir tanpa isi dan belum bisa ditayangkan, jadi
+          // langkah berikutnya selalu mengisi bab & materinya — bukan kembali
+          // ke daftar dan mencari jalan ke sana sendiri.
+          router.push(`/admin/produk/${r.id}`);
         })
       }
       className="grid gap-3"

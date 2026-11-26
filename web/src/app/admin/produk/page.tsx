@@ -70,6 +70,7 @@ export default async function ProdukPage({
           (judul, deskripsi, berkas, tayang/tidak); harga TAMPIL di sini tapi hanya owner yang
           bisa menetapkannya. Produk baru selalu lahir <b>nonaktif</b> — ia baru bisa ditayangkan
           sesudah berkasnya terunggah, supaya tidak ada janji di etalase yang tidak bisa ditepati.
+          Klik <b>judul produk</b> untuk mengisi bab &amp; materinya.
         </Bantuan>
       </header>
 
@@ -126,7 +127,12 @@ export default async function ProdukPage({
               {baris.map((p) => (
                 <tr key={p.id}>
                   <Td>
-                    <b>{p.judul}</b>
+                    {/* Pintu utama ke penyunting bab & materi — pola daftar
+                        Layanan dan Materi. "Ubah" di kolom Aksi hanya membuka
+                        data produk, bukan isinya. */}
+                    <Link href={`${BASIS}/${p.id}`} className="font-bold text-panel-ink underline">
+                      {p.judul}
+                    </Link>
                     <span className="mt-0.5 block text-[11.5px] text-panel-muted">
                       {p.deskripsi || "Belum ada deskripsi."}
                     </span>
@@ -171,6 +177,12 @@ export default async function ProdukPage({
 
       {panelTerbuka && (
         <PanelGeser judul={`Ubah ${barisUbah.judul}`} hrefTutup={hrefTutup}>
+          <Link
+            href={`${BASIS}/${barisUbah.id}`}
+            className="mb-4 block rounded-lg border border-panel-border px-3 py-2.5 text-[12.5px] font-bold text-panel-ink hover:bg-panel-bg"
+          >
+            Kelola bab &amp; materi →
+          </Link>
           <FormProduk produk={barisUbah} hrefTutup={hrefTutup} />
         </PanelGeser>
       )}
