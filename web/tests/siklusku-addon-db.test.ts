@@ -72,6 +72,13 @@ async function akses(produkId: string) {
   return data;
 }
 
+/** Klien seed selain Ananda (dicari, bukan diasumsikan). */
+async function klienLain(): Promise<string> {
+  const { data, error } = await svc.from("clients").select("id").neq("id", ANANDA_CLIENT_ID).limit(1).single();
+  if (error) throw error;
+  return data!.id as string;
+}
+
 const kedaluwarsakan = async (produkId: string) => {
   const { error } = await svc.from("digital_entitlements")
     .update({ berlaku_sampai: new Date(Date.now() - 60_000).toISOString() })
@@ -134,6 +141,9 @@ describe("pembekuan di akses (terbitkan_akses_item)", () => {
 
     await setelCentang(p, false);
     const kedua = await semaiPesananLunas(p);
+    // Centang dinyalakan lagi SESUDAH item lahir: yang menentukan item beku
+    // (false), bukan setelan produk saat penerbitan (true).
+    await setelCentang(p, true);
     const { data } = await svc.rpc("terbitkan_akses_item", { p_item_id: kedua.itemId });
     expect(data).toBe("akses_terbit");
     expect((await akses(p))!.dengan_siklusku).toBe(false);
@@ -162,9 +172,13 @@ describe("pembekuan di akses (terbitkan_akses_item)", () => {
     expect((await akses(p))!.dengan_siklusku).toBe(true);
 
     await setelCentang(p, false);
-    const { itemId } = await semaiPesananLunas(p);
-    await svc.rpc("terbitkan_akses_item", { p_item_id: itemId });
-    expect((await akses(p))!.dengan_siklusku).toBe(true);
+    const { pesananId, itemId } = await semaiPesananLunas(p);
+    const { data } = await svc.rpc("terbitkan_akses_item", { p_item_id: itemId });
+    // Penautan 2a benar-benar terjadi — tanpa ini uji lulus juga bila 2a diam.
+    expect(data).toBe("akses_sudah_ada");
+    const e = await akses(p);
+    expect(e!.pesanan_id).toBe(pesananId);
+    expect(e!.dengan_siklusku).toBe(true);
   });
 
   it("mencabut centang tidak mengubah akses yang ada", async () => {
@@ -197,6 +211,9 @@ describe("pembekuan di akses (ambil_produk_gratis)", () => {
     expect((await akses(p))!.dengan_siklusku).toBe(true);
 
     await kedaluwarsakan(p);
+    // Kedaluwarsa saja (bukan terbit ulang) tidak boleh menghitung ulang dari
+    // produk — yang kini tanpa centang.
+    expect((await akses(p))!.dengan_siklusku).toBe(true);
     const ulang = await ananda.rpc("ambil_produk_gratis", { p_product_id: p });
     expect(ulang.error).toBeNull();
     expect((await akses(p))!.dengan_siklusku).toBe(false);
@@ -219,6 +236,20 @@ describe("punya_siklusku (sesi klien, bukan service role)", () => {
   ] as const)("false untuk akses %s", async (_, siklusku, kolom) => {
     const p = await semaiProduk({ harga: 10_000, siklusku });
     await svc.from("digital_entitlements").insert({ client_id: ANANDA_CLIENT_ID, product_id: p, sumber: "gratis", ...kolom });
+    // Barisnya memang bersiklusku: false di bawah datang dari kedaluwarsa /
+    // pencabutan, bukan dari dengan_siklusku yang kebetulan false.
+    if (siklusku) expect((await akses(p))!.dengan_siklusku).toBe(true);
+    const { data, error } = await (await signInAs(KLIEN)).rpc("punya_siklusku");
+    expect(error).toBeNull();
+    expect(data).toBe(false);
+  });
+
+  it("akses bersiklusku milik klien LAIN tidak dihitung", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: true });
+    const lain = await klienLain();
+    await svc.from("digital_entitlements").insert({ client_id: lain, product_id: p, sumber: "gratis" });
+    const { data: baris } = await svc.from("digital_entitlements").select("dengan_siklusku").eq("client_id", lain).eq("product_id", p).single();
+    expect(baris!.dengan_siklusku).toBe(true);
     const { data, error } = await (await signInAs(KLIEN)).rpc("punya_siklusku");
     expect(error).toBeNull();
     expect(data).toBe(false);
@@ -252,5 +283,77 @@ describe("punya_siklusku (sesi klien, bukan service role)", () => {
       .select("sertakan_siklusku").eq("id", p).maybeSingle();
     expect(error).toBeNull();
     expect(data?.sertakan_siklusku).toBe(true);
+  });
+});
+
+/**
+ * Tombol admin "Berikan Siklusku ke pembeli aktif" (spec revisi 5). Satu-satunya
+ * jalan selain penerbitan yang boleh mengubah dengan_siklusku — lewat penanda
+ * transaksi yang hanya dipasang RPC ini.
+ */
+describe("berikan_siklusku_pembeli_aktif", () => {
+  const LAMPAU = () => new Date(Date.now() - 60_000).toISOString();
+  const barisKlien = async (klienId: string, produkId: string) =>
+    (await svc.from("digital_entitlements").select("dengan_siklusku").eq("client_id", klienId).eq("product_id", produkId).single()).data!.dengan_siklusku;
+
+  it("hanya akses AKTIF produk itu yang belum bersiklusku yang diberi; klik kedua memulangkan 0", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: false });
+    const q = await semaiProduk({ harga: 10_000, siklusku: false });
+    const lain = await klienLain();
+    await svc.from("digital_entitlements").insert([
+      { client_id: ANANDA_CLIENT_ID, product_id: p, sumber: "gratis" },
+      { client_id: lain, product_id: p, sumber: "gratis", berlaku_sampai: LAMPAU() },
+      { client_id: ANANDA_CLIENT_ID, product_id: q, sumber: "gratis" },
+    ]);
+    await setelCentang(p, true);
+    await setelCentang(q, true);
+
+    const admin = await signInAs("admin@padma.test");
+    const pertama = await admin.rpc("berikan_siklusku_pembeli_aktif", { p_product_id: p });
+    expect(pertama.error).toBeNull();
+    expect(pertama.data).toBe(1);
+    expect(await barisKlien(ANANDA_CLIENT_ID, p)).toBe(true);
+    expect(await barisKlien(lain, p)).toBe(false); // kedaluwarsa: tidak diberi
+    expect(await barisKlien(ANANDA_CLIENT_ID, q)).toBe(false); // produk lain: tidak disentuh
+
+    const kedua = await admin.rpc("berikan_siklusku_pembeli_aktif", { p_product_id: p });
+    expect(kedua.error).toBeNull();
+    expect(kedua.data).toBe(0);
+  });
+
+  it("akses yang dicabut tidak diberi", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: false });
+    await svc.from("digital_entitlements").insert({
+      client_id: ANANDA_CLIENT_ID, product_id: p, sumber: "gratis", dicabut_pada: new Date().toISOString(),
+    });
+    await setelCentang(p, true);
+    const { data, error } = await (await signInAs("admin@padma.test")).rpc("berikan_siklusku_pembeli_aktif", { p_product_id: p });
+    expect(error).toBeNull();
+    expect(data).toBe(0);
+    expect(await barisKlien(ANANDA_CLIENT_ID, p)).toBe(false);
+  });
+
+  it("klien yang memanggil langsung ditolak 42501", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: true });
+    const { error } = await (await signInAs(KLIEN)).rpc("berikan_siklusku_pembeli_aktif", { p_product_id: p });
+    expect(error?.code).toBe("42501");
+  });
+
+  it("produk tanpa centang ditolak", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: false });
+    const { error } = await (await signInAs("admin@padma.test")).rpc("berikan_siklusku_pembeli_aktif", { p_product_id: p });
+    expect(error?.message).toContain("tidak menyertakan Siklusku");
+  });
+
+  it("sesudah diberikan: kedaluwarsa tidak menghapusnya, dan update langsung tetap diabaikan", async () => {
+    const p = await semaiProduk({ harga: 10_000, siklusku: false });
+    await svc.from("digital_entitlements").insert({ client_id: ANANDA_CLIENT_ID, product_id: p, sumber: "gratis" });
+    await setelCentang(p, true);
+    await (await signInAs("admin@padma.test")).rpc("berikan_siklusku_pembeli_aktif", { p_product_id: p });
+    await kedaluwarsakan(p);
+    expect((await akses(p))!.dengan_siklusku).toBe(true);
+    await svc.from("digital_entitlements").update({ dengan_siklusku: false })
+      .eq("client_id", ANANDA_CLIENT_ID).eq("product_id", p);
+    expect((await akses(p))!.dengan_siklusku).toBe(true);
   });
 });
